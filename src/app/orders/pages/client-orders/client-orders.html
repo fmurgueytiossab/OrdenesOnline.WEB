@@ -142,11 +142,17 @@
         (instrumentChanged)="onInstrumentChanged($event)"
         (cancelled)="clearOrderForm()">
       <section proposal-responsibles class="responsibles-panel" [hidden]="!configurationEnabled" aria-label="Responsables de la propuesta" [attr.aria-busy]="responsibleLoading">
-        <h2>Responsables de la propuesta</h2>
+        <div class="responsibles-header">
+          <h2>Responsables de la propuesta</h2>
+          @if (responsibleError) {
+            <button mat-stroked-button type="button" (click)="refreshResponsibles()" [disabled]="responsibleLoading || submitting">
+              Volver a consultar
+            </button>
+          }
+        </div>
         @if (!selectedClientCode) {<p>Selecciona un cliente en Datos del cliente para identificar su cartera.</p>}
         @else if (!hasSelectedInstrument) {<p>Selecciona un instrumento en Datos de la orden para consultar los responsables de renta fija o variable.</p>}
         @if (responsibleLoading) {<p role="status">Consultando responsables y disponibilidad…</p>}
-        @if (responsibleError) {<button type="button" (click)="refreshResponsibles()" [disabled]="responsibleLoading || submitting">Volver a consultar</button>}
         @if (responsibleOptions; as options) {
           <p>Tipo de renta: <strong>{{options.tipoRenta}}</strong></p>
         }

@@ -4,6 +4,7 @@ import { ChangeDetectorRef, Component, DestroyRef, ViewChild, inject } from '@an
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
+import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { PortalDropdownComponent } from '../../../shared/portal-dropdown';
@@ -45,6 +46,7 @@ interface ClientIdentity {
     CommonModule,
     FormsModule,
     MatAutocompleteModule,
+    MatButtonModule,
     MatFormFieldModule,
     MatSelectModule,
     MatInputModule,

@@ -28,7 +28,7 @@ describe('Portal entry routes', () => {
       expect(login.portal).toBe(url === '/Representantes' ? 'representantes' : 'clientes');
     });
   }
-  for (const url of ['/Clientes/ausencias', '/Clientes/ausencias/registro', '/Representantes/ausencias', '/Representantes/ausencias/registro', '/Clientes/grupos', '/Representantes/grupos', '/Clientes/reglas-responsables', '/Representantes/reglas-responsables']) {
+  for (const url of ['/Clientes/ausencias', '/Clientes/ausencias/registro', '/Representantes/ausencias', '/Representantes/ausencias/registro', '/Clientes/grupos', '/Representantes/grupos', '/Clientes/reglas-responsables', '/Representantes/reglas-responsables', '/Clientes/gestion-representantes', '/Representantes/gestion-representantes']) {
     it('protects the absence modules from anonymous visits to ' + url, async () => {
       const harness = await RouterTestingHarness.create(); await harness.navigateByUrl(url, LoginComponent);
       expect(TestBed.inject(Router).url).toBe(url.startsWith('/Clientes') ? '/Clientes' : '/Representantes');

@@ -1,3 +1,4 @@
+import { GestionRepresentantesComponent } from './orders/pages/gestion-representantes/gestion-representantes';
 import { ReglasResponsablesComponent } from './orders/pages/reglas-responsables/reglas-responsables';
 import { GruposRepresentantesComponent } from './orders/pages/grupos-representantes/grupos-representantes';
 import { MiDisponibilidadComponent } from './orders/pages/ausencias/mi-disponibilidad';
@@ -47,6 +48,7 @@ export const routes: Routes = [
       { path: 'administracion', component: RepresentantesAdminComponent, canActivate: [representantesAdminGuard] },
       { path: 'ausencias', component: MiDisponibilidadComponent },
       { path: 'grupos', component: GruposRepresentantesComponent, canActivate: [representantesAdminGuard] },
+      { path: 'gestion-representantes', component: GestionRepresentantesComponent, canActivate: [representantesAdminGuard] },
       { path: 'reglas-responsables', component: ReglasResponsablesComponent, canActivate: [representantesAdminGuard] },
       { path: 'ausencias/registro', redirectTo: '/Representantes/administracion?tab=ausencias', pathMatch: 'full' },
       {
@@ -85,6 +87,7 @@ export const routes: Routes = [
       { path: 'ordenes', component: ClientOrdersComponent },
       { path: 'ausencias', component: MiDisponibilidadComponent },
       { path: 'grupos', component: GruposRepresentantesComponent, canActivate: [representantesAdminGuard] },
+      { path: 'gestion-representantes', component: GestionRepresentantesComponent, canActivate: [representantesAdminGuard] },
       { path: 'reglas-responsables', component: ReglasResponsablesComponent, canActivate: [representantesAdminGuard] },
       { path: 'ausencias/registro', redirectTo: '/Clientes/administracion?tab=ausencias', pathMatch: 'full' },
       { path: 'seguimiento', component: OrderTrackingComponent },

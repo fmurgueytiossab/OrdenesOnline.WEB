@@ -1,0 +1,127 @@
+<div class="admin-page">
+  <header>
+    <h1>Gestión de representantes</h1>
+    <button mat-flat-button class="primary" type="button" (click)="editar()" [disabled]="busy() || !data()">
+      Nuevo representante
+    </button>
+  </header>
+
+  @if (error() && !editor() && !baja()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+
+  @if (data(); as view) {
+    <section aria-label="Listado de representantes">
+      <div class="fields">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Buscar representante</mat-label>
+          <input matInput [ngModel]="search()" (ngModelChange)="search.set($event); pagination.reset()"
+            placeholder="Nombre, correo, DNI o código">
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Estado</mat-label>
+          <mat-select [ngModel]="status()" (ngModelChange)="status.set($event); pagination.reset()"
+            panelClass="tracking-select-panel">
+            <mat-option value="todos">Todos</mat-option>
+            <mat-option value="activos">Activos</mat-option>
+            <mat-option value="inactivos">Inactivos</mat-option>
+          </mat-select>
+        </mat-form-field>
+        <button mat-stroked-button type="button" (click)="cargar()" [disabled]="busy()">Actualizar</button>
+      </div>
+      <app-portal-table [pagination]="pagination" [total]="filtered().length" label="representantes">
+        <table class="portal-data-table">
+          <thead>
+            <tr>
+              <th scope="col">Representante</th>
+              <th scope="col">DNI</th>
+              <th scope="col">Código de trabajador</th>
+              <th scope="col">Estado</th>
+              <th scope="col">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of pagination.rows(filtered()); track row.representanteId) {
+              <tr>
+                <td>
+                  <strong>{{ row.nombre }}</strong>
+                  <small>{{ row.correoCorporativo }}</small>
+                  @if (row.esAdmin) { <small>Administrador</small> }
+                </td>
+                <td>{{ row.dni }}</td>
+                <td>{{ row.codigoTrabajador || '—' }}</td>
+                <td><span class="badge" [class.inactive]="!row.activo">{{ row.activo ? 'Activo' : 'Inactivo' }}</span></td>
+                <td>
+                  <div class="row-actions">
+                    <button mat-stroked-button type="button" (click)="editar(row)" [disabled]="busy()"
+                      [attr.aria-label]="'Editar a ' + row.nombre">Editar</button>
+                    @if (row.activo && row.representanteId !== view.administradorId) {
+                      <button mat-stroked-button type="button" (click)="confirmarBaja(row)" [disabled]="busy()"
+                        [attr.aria-label]="'Dar de baja a ' + row.nombre">Dar de baja</button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="5" class="empty-table">No hay representantes para mostrar.</td></tr>
+            }
+          </tbody>
+        </table>
+      </app-portal-table>
+    </section>
+  } @else if (busy()) {
+    <p role="status">Cargando representantes…</p>
+  } @else {
+    <button mat-stroked-button type="button" (click)="cargar()">Reintentar</button>
+  }
+
+  @if (editor(); as edit) {
+    <app-portal-modal [title]="edit.id === null ? 'Nuevo representante' : 'Editar representante'"
+      [busy]="busy()" (closed)="cerrar()">
+      @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+      <form #form="ngForm" (ngSubmit)="guardar()">
+        <div class="identity-fields">
+          <mat-form-field appearance="outline">
+            <mat-label>Nombre completo</mat-label>
+            <input matInput name="nombre" [(ngModel)]="edit.datos.nombre" required maxlength="100" [readonly]="busy()">
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Correo corporativo</mat-label>
+            <input matInput type="email" email name="correo" [(ngModel)]="edit.datos.correoCorporativo"
+              required maxlength="100" [readonly]="busy()">
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>DNI</mat-label>
+            <input matInput name="dni" [(ngModel)]="edit.datos.dni" inputmode="numeric" pattern="[0-9]{8}"
+              required maxlength="8" [readonly]="busy()">
+            <mat-error>El DNI debe tener 8 dígitos.</mat-error>
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Código de trabajador (opcional)</mat-label>
+            <input matInput name="codigo" [(ngModel)]="edit.datos.codigoTrabajador" maxlength="4" [readonly]="busy()">
+          </mat-form-field>
+        </div>
+        @if (edit.id === null) {
+          <p class="hint">El representante podrá configurar su contraseña desde «¿Olvidó su contraseña?» en la pantalla de acceso.</p>
+        }
+        <div class="actions">
+          <button mat-flat-button class="primary" type="submit" [disabled]="busy() || form.invalid || !edit.datos.nombre.trim()">
+            {{ edit.id === null ? 'Crear representante' : 'Guardar cambios' }}
+          </button>
+          <button mat-stroked-button type="button" (click)="cerrar()" [disabled]="busy()">Cancelar</button>
+        </div>
+      </form>
+    </app-portal-modal>
+  }
+
+  @if (baja(); as row) {
+    <app-portal-modal title="Dar de baja al representante" [compact]="true" [busy]="busy()" (closed)="cerrar()">
+      @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+      <p><strong>{{ row.nombre }}</strong> perderá el acceso al portal. Su historial de órdenes se conservará.</p>
+      <div class="actions">
+        <button mat-flat-button class="danger" type="button" (click)="darDeBaja()" [disabled]="busy()">Confirmar baja</button>
+        <button mat-stroked-button type="button" (click)="cerrar()" [disabled]="busy()">Cancelar</button>
+      </div>
+    </app-portal-modal>
+  }
+</div>

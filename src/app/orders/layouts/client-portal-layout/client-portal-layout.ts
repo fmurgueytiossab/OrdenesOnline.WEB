@@ -46,6 +46,7 @@ export class ClientPortalLayoutComponent implements OnInit {
 
   get groupsRoute(): string { return this.portal === 'clientes' ? '/Clientes/grupos' : '/Representantes/grupos'; }
 
+  get representativesRoute(): string { return this.portal === 'clientes' ? '/Clientes/gestion-representantes' : '/Representantes/gestion-representantes'; }
   get rulesRoute(): string { return this.portal === 'clientes' ? '/Clientes/reglas-responsables' : '/Representantes/reglas-responsables'; }
 
   get summaryRoute(): string { return this.portal === 'clientes' ? '/Clientes/administracion' : '/Representantes/administracion'; }

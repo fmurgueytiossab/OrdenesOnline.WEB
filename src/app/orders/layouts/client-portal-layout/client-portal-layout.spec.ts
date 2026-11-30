@@ -20,6 +20,7 @@ describe('ClientPortalLayoutComponent', () => {
     vi.spyOn(TestBed.inject(RepresentantesConfiguracionService), 'sesion').mockReturnValue(of({enabled: true, esAdmin: true}));
     const fixture = TestBed.createComponent(ClientPortalLayoutComponent); fixture.detectChanges();
     const links = [...fixture.nativeElement.querySelectorAll('nav a')].map((a: HTMLElement) => a.textContent?.trim());
+    expect(links[links.indexOf('Reglas de responsables') - 1]).toBe('Gestión de representantes');
     expect(links.slice(0, 2)).toEqual(['Nueva orden', 'Mis órdenes']); expect(links).toContain('Resumen de representantes'); fixture.destroy();
   });
   it('renders the main client navigation', () => {
@@ -53,6 +54,7 @@ describe('ClientPortalLayoutComponent', () => {
     const fixture = TestBed.createComponent(ClientPortalLayoutComponent); fixture.componentInstance.portal = 'representantes'; fixture.detectChanges();
     const nav = fixture.nativeElement.querySelector('nav') as HTMLElement;
     expect(nav.textContent).toContain('Mi disponibilidad'); expect(nav.textContent).not.toContain('Registro de ausencias'); expect(nav.textContent).not.toContain('Grupos de representantes'); expect(nav.textContent).not.toContain('Reglas de responsables');
+    expect(nav.textContent).not.toContain('Gestión de representantes');
     expect(nav.querySelector('a[href="/Representantes/ausencias"]')).not.toBeNull(); fixture.destroy();
   });
 

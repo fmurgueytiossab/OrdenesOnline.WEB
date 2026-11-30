@@ -1,0 +1,17 @@
+@import '../../../shared/representantes-ui.css';
+
+.fields {
+  margin-top: 0;
+}
+
+.identity-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 16px;
+}
+
+@media (max-width: 650px) {
+  .identity-fields {
+    grid-template-columns: 1fr;
+  }
+}

@@ -32,6 +32,7 @@
       <a [routerLink]="absenceRoute" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page" (click)="closeMenu()"><span>Mi disponibilidad</span></a>
       @if (esAdmin) {
         <span class="nav-label">Administración</span>
+        <a [routerLink]="representativesRoute" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu()"><span>Gestión de representantes</span></a>
         <a [routerLink]="rulesRoute" routerLinkActive="active" (click)="closeMenu()"><span>Reglas de responsables</span></a>
         <a [routerLink]="groupsRoute" routerLinkActive="active" (click)="closeMenu()"><span>Grupos de representantes</span></a>
         <a [routerLink]="summaryRoute" routerLinkActive="active" (click)="closeMenu()"><span>Resumen de representantes</span></a>
