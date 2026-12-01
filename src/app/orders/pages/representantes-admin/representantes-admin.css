@@ -1,3 +1,9 @@
 @import "../../../shared/representantes-ui.css";
 
-.summary-filters{margin-top:0}.summary-filters mat-form-field{flex:0 1 260px;min-width:200px}.filter-footer{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:0 0 24px;font-size:13px;color:#667085}.filter-error{color:#b42318;font-size:13px}@media(max-width:650px){.summary-filters mat-form-field{flex:0 1 auto;width:100%}}
+.summary-filters { --portal-filters-field-width: 45.5rem; }
+.summary-tabs button { text-transform: capitalize; }
+.summary-results { margin-top: 1rem; }
+.summary-results-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .35rem 1rem; margin-bottom: .85rem; }
+.summary-results-heading h2, .summary-results-heading p { margin: 0; }
+.summary-results-heading p { font-size: .84rem; }
+.filter-error { color: #b42318; font-size: .84rem; }

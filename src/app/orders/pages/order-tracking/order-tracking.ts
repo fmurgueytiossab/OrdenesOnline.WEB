@@ -1,15 +1,20 @@
+import { PortalFiltersComponent } from '../../../shared/portal-filters';
 import { PortalFeedbackService } from '../../../shared/portal-feedback.service';
 import { PortalModalComponent } from '../../../shared/portal-modal';
 import { CommonModule } from '@angular/common';
 import { ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { MAT_DATE_LOCALE, provideNativeDateAdapter } from '@angular/material/core';
+import { MatDatepickerModule } from '@angular/material/datepicker';
+import { MatInputModule } from '@angular/material/input';
+import { calendarDate, calendarIso } from '../../../shared/representantes-ui';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { CdkScrollable } from '@angular/cdk/scrolling';
 import { PortalDropdownComponent } from '../../../shared/portal-dropdown';
 import { ActivatedRoute, Router } from '@angular/router';
-import { finalize, timer } from 'rxjs';
+import { EMPTY, Subject, catchError, finalize, switchMap, timer } from 'rxjs';
 
 import {
   CLIENT_ORDER_STATUS_LABELS,
@@ -18,12 +23,14 @@ import {
   ClientOrderStatus,
   EXECUTION_CHANNELS,
   ExecutionChannel,
+  TrackingPeriod,
 } from '../../models/client-order';
 import { ClientOrderTrackingService } from '../../services/client-order-tracking.service';
 
 type ChannelFilter = ExecutionChannel | 'ALL';
 type StatusFilter = ClientOrderStatus | 'ALL';
 type SideFilter = ClientOrder['side'] | 'ALL';
+type PeriodMode = 'today' | 'date' | 'range';
 
 @Component({
   selector: 'app-order-tracking',
@@ -34,9 +41,13 @@ type SideFilter = ClientOrder['side'] | 'ALL';
     PortalDropdownComponent,
     FormsModule,
     MatFormFieldModule,
+    MatDatepickerModule,
+    MatInputModule,
     MatSelectModule,
     PortalModalComponent,
+    PortalFiltersComponent,
   ],
+  providers: [{ provide: MAT_DATE_LOCALE, useValue: 'es-PE' }, provideNativeDateAdapter()],
   templateUrl: './order-tracking.html',
   styleUrl: './order-tracking.css',
 })
@@ -45,11 +56,20 @@ export class OrderTrackingComponent implements OnInit {
   private readonly feedback = inject(PortalFeedbackService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly refreshIntervalMs = 30_000;
+  private readonly refreshRequests = new Subject<TrackingPeriod | undefined>();
+  private appliedPeriod?: TrackingPeriod;
 
   readonly channels = EXECUTION_CHANNELS;
   readonly statusLabels = CLIENT_ORDER_STATUS_LABELS;
   readonly statuses = Object.entries(CLIENT_ORDER_STATUS_LABELS).filter(([status]) => status !== 'DESCONOCIDO');
   readonly pageSize = 10;
+  readonly minimumDate = new Date(1753, 0, 1);
+  readonly maximumDate = new Date(9999, 11, 30);
+
+  periodMode: PeriodMode = 'today';
+  dateFrom: Date | null = null;
+  dateTo: Date | null = null;
+  periodError = '';
 
   selectedChannel: ChannelFilter = 'ALL';
   selectedStatus: StatusFilter = 'ALL';
@@ -71,12 +91,38 @@ export class OrderTrackingComponent implements OnInit {
     private readonly router: Router,
   ) {
     this.restoreFiltersFromUrl();
+    this.refreshRequests.pipe(
+      switchMap(period => {
+        this.loading = true;
+        this.loadError = '';
+        return this.trackingService.loadOrders(period).pipe(
+          catchError(error => {
+            this.loadError = (error.status === 400 && error.error?.detail) || 'No se pudieron cargar las órdenes.';
+            return EMPTY;
+          }),
+          finalize(() => {
+            this.loading = false;
+            this.cdr.markForCheck();
+          }),
+        );
+      }),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(() => this.onOrdersLoaded());
   }
 
   ngOnInit(): void {
-    timer(0, this.refreshIntervalMs)
+    this.refreshOrders();
+    timer(this.refreshIntervalMs, this.refreshIntervalMs)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.refreshOrders());
+  }
+
+  get resultsTitle(): string {
+    if (!this.appliedPeriod) return 'Tus órdenes de hoy';
+    const { desde, hasta } = this.appliedPeriod;
+    const inicio = desde.split('-').reverse().join('/');
+    if (!hasta || desde === hasta) return 'Tus órdenes del ' + inicio;
+    return 'Tus órdenes del ' + inicio + ' al ' + hasta.split('-').reverse().join('/');
   }
 
   get filteredOrders(): ClientOrder[] {
@@ -122,29 +168,19 @@ export class OrderTrackingComponent implements OnInit {
     return this.trackingService.orders().filter((order) => order.channel === channel).length;
   }
 
-  refreshOrders(): void {
-    if (this.loading || this.updatingOrderId !== null) return;
+  refreshOrders(replacePending = false): void {
+    if (this.updatingOrderId !== null || (this.loading && !replacePending)) return;
+    this.refreshRequests.next(this.appliedPeriod);
+  }
 
-    this.loading = true;
-    this.loadError = '';
-    this.trackingService.loadOrders()
-      .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => {
-        this.loading = false;
-        this.cdr.markForCheck();
-      }))
-      .subscribe({
-        next: () => {
-          const updatedAt = this.trackingService.lastUpdatedAt();
-          this.lastUpdatedAt = updatedAt ? new Date(updatedAt) : new Date();
-          if (this.currentPage > this.totalPages) this.currentPage = this.totalPages;
-          if (this.selectedOrder) {
-            this.selectedOrder = this.trackingService.orders().find(order => order.id === this.selectedOrder!.id) ?? null;
-          }
-        },
-        error: () => {
-          this.loadError = 'No se pudieron cargar las órdenes.';
-        },
-      });
+  private onOrdersLoaded(): void {
+    const updatedAt = this.trackingService.lastUpdatedAt();
+    this.lastUpdatedAt = updatedAt ? new Date(updatedAt) : new Date();
+    if (this.currentPage > this.totalPages) this.currentPage = this.totalPages;
+    const selectedId = this.selectedOrder?.id;
+    if (selectedId !== undefined) {
+      this.selectedOrder = this.trackingService.orders().find(order => order.id === selectedId) ?? null;
+    }
   }
 
   selectChannel(channel: ChannelFilter): void {
@@ -226,17 +262,28 @@ export class OrderTrackingComponent implements OnInit {
   }
 
   applyFilters(): void {
+    if (this.updatingOrderId !== null) return;
+    const period = this.readPeriod();
+    if (this.periodError) return;
+
     this.currentPage = 1;
+    this.applyPeriod(period);
     this.updateUrl();
   }
 
   clearFilters(): void {
+    if (this.updatingOrderId !== null) return;
+    this.periodMode = 'today';
+    this.dateFrom = null;
+    this.dateTo = null;
+    this.periodError = '';
     this.selectedChannel = 'ALL';
     this.selectedStatus = 'ALL';
     this.selectedSide = 'ALL';
     this.orderNumber = '';
     this.instrument = '';
     this.currentPage = 1;
+    this.applyPeriod(undefined);
     this.updateUrl();
   }
 
@@ -280,12 +327,58 @@ export class OrderTrackingComponent implements OnInit {
     return `${order.proposalDate}T${order.proposalTime ?? '00:00:00'}`;
   }
 
+  private readPeriod(): TrackingPeriod | undefined {
+    this.periodError = '';
+    if (this.periodMode === 'today') return undefined;
+
+    const desde = calendarIso(this.dateFrom);
+    const hasta = this.periodMode === 'range' ? calendarIso(this.dateTo) : '';
+    if (!desde || (this.periodMode === 'range' && !hasta)) {
+      this.periodError = this.periodMode === 'range' ? 'Selecciona las fechas Desde y Hasta.' : 'Selecciona una fecha.';
+      return undefined;
+    }
+    if (hasta && hasta < desde) {
+      this.periodError = 'La fecha Hasta debe ser igual o posterior a Desde.';
+      return undefined;
+    }
+    return hasta ? { desde, hasta } : { desde };
+  }
+
+  private applyPeriod(period: TrackingPeriod | undefined): void {
+    if (this.appliedPeriod?.desde === period?.desde && this.appliedPeriod?.hasta === period?.hasta) return;
+
+    this.appliedPeriod = period;
+    this.selectedOrder = null;
+    this.orderToCancel = null;
+    this.lastUpdatedAt = null;
+    this.refreshOrders(true);
+  }
+
+  private restorePeriod(desde: string | null, hasta: string | null): void {
+    const inicio = desde || hasta;
+    if (!inicio) return;
+    const start = this.parseDate(inicio);
+    const end = desde && hasta ? this.parseDate(hasta) : null;
+    if (!start || (desde && hasta && (!end || end < start))) return;
+
+    this.dateFrom = start;
+    this.dateTo = end;
+    this.periodMode = end ? 'range' : 'date';
+    this.appliedPeriod = end ? { desde: calendarIso(start), hasta: calendarIso(end) } : { desde: calendarIso(start) };
+  }
+
+  private parseDate(value: string): Date | null {
+    const fecha = calendarDate(value);
+    return fecha && fecha >= this.minimumDate && fecha <= this.maximumDate && calendarIso(fecha) === value ? fecha : null;
+  }
+
   private restoreFiltersFromUrl(): void {
     const query = this.route.snapshot.queryParamMap;
     const channel = query.get('channel');
     const status = query.get('status');
     const side = query.get('side');
     const page = Number(query.get('page'));
+    this.restorePeriod(query.get('desde'), query.get('hasta'));
 
     if (channel === 'ALL' || this.channels.some((item) => item.code === channel)) {
       this.selectedChannel = channel as ChannelFilter;
@@ -312,6 +405,8 @@ export class OrderTrackingComponent implements OnInit {
         order: this.orderNumber.trim() || null,
         instrument: this.instrument.trim() || null,
         page: this.currentPage > 1 ? this.currentPage : null,
+        desde: this.appliedPeriod?.desde ?? null,
+        hasta: this.appliedPeriod?.hasta ?? null,
       },
       replaceUrl: true,
     });

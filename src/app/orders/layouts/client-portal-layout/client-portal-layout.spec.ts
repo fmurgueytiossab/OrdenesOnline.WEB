@@ -33,6 +33,7 @@ describe('ClientPortalLayoutComponent', () => {
 
     expect(links).toContain('Nueva orden');
     expect(links).toContain('Mis órdenes');
+    expect(links).toContain('Mis clientes');
   });
 
   it('adapts the navigation for representatives', () => {
@@ -48,6 +49,7 @@ describe('ClientPortalLayoutComponent', () => {
     expect(element.textContent).toContain('Portal de representantes');
     expect(links).toContain('Nueva orden');
     expect(links).not.toContain('Mis órdenes');
+    expect(links).not.toContain('Mis clientes');
   });
 
   it('shows self-service to representatives and hides the administrative register', () => {

@@ -10,13 +10,17 @@ const fixtureData: GruposConsulta = {revision: 'r1', representantes: [{represent
 describe('Grupos de representantes', () => {
   const api = {consultar: vi.fn(), guardar: vi.fn(), miembro: vi.fn()};
   beforeEach(() => {vi.clearAllMocks(); api.consultar.mockReturnValue(of(fixtureData)); api.guardar.mockReturnValue(of({...fixtureData, revision: 'r2'})); api.miembro.mockReturnValue(of({...fixtureData, revision: 'r2'})); TestBed.configureTestingModule({imports: [GruposRepresentantesComponent], providers: [{provide: GruposRepresentantesService, useValue: api}]});});
-  it('opens membership editing in a modal with Material selects and checkboxes', () => {
+  it('opens membership editing with the representative and actual group shown above its permissions', () => {
     const fixture = TestBed.createComponent(GruposRepresentantesComponent); fixture.detectChanges();
     fixture.componentInstance.select(2); fixture.changeDetectorRef.markForCheck(); fixture.detectChanges();
     const edit = [...fixture.nativeElement.querySelectorAll('button')].find((b: HTMLElement) => b.textContent?.trim() === 'Editar membresía') as HTMLButtonElement;
     edit.click(); fixture.detectChanges();
     const modal = fixture.nativeElement.querySelector('[role="dialog"]') as HTMLElement;
-    expect(modal.textContent).toContain('Integrante de Onyx RV'); expect(modal.querySelector('mat-select')).not.toBeNull(); expect(modal.querySelectorAll('mat-checkbox').length).toBe(2);
+    expect(modal.querySelector('h2')?.textContent).toContain('Editar membresía');
+    expect(modal.querySelector('.member-identity')?.textContent).toContain('dos@seminariosab.com.pe');
+    expect(modal.querySelector('.membership-context')?.textContent).toContain('Master / Onyx RV');
+    expect(modal.querySelector('mat-select')).toBeNull();
+    expect(modal.querySelectorAll('mat-checkbox')).toHaveLength(2);
     expect(fixture.nativeElement.querySelector('.group-list')).not.toBeNull(); fixture.destroy();
   });
   it('distinguishes direct members from those belonging to subgroups', () => {
@@ -32,11 +36,21 @@ describe('Grupos de representantes', () => {
     component.editar(fixtureData.grupos[0]); expect(component.padresDisponibles).toHaveLength(0); component.guardarGrupo();
     expect(api.guardar).toHaveBeenCalledWith(1, expect.objectContaining({revision: 'r1', puedeConsultarTodosClientes: true})); fixture.destroy();
   });
-  it('creates a group from an empty register and selects the saved group', () => {
+  it('creates a group from an empty register and selects the saved group', async () => {
     api.consultar.mockReturnValue(of({...fixtureData, grupos: []}));
     api.guardar.mockReturnValue(of({...fixtureData, revision: 'r2', grupos: [{...fixtureData.grupos[1], grupoId: 3, nombre: 'Nuevo', grupoPadreId: null, miembros: []}]}));
     const fixture = TestBed.createComponent(GruposRepresentantesComponent); fixture.detectChanges(); const component = fixture.componentInstance;
-    expect(fixture.nativeElement.textContent).toContain('No hay grupos'); component.nuevo(); component.grupo.nombre = ' Nuevo '; component.guardarGrupo();
+    expect(fixture.nativeElement.textContent).toContain('No hay grupos');
+    component.nuevo(); fixture.changeDetectorRef.markForCheck(); fixture.detectChanges();
+    await fixture.whenStable();
+    const dialog = fixture.nativeElement.querySelector('[role="dialog"]') as HTMLElement;
+    const save = dialog.querySelector<HTMLButtonElement>('.portal-modal-confirm')!;
+    expect(save.form?.id).toBe('grupo-form');
+    expect(save.disabled).toBe(true);
+    const name = dialog.querySelector<HTMLInputElement>('input[name="nombre"]')!;
+    name.value = ' Nuevo '; name.dispatchEvent(new Event('input')); fixture.detectChanges();
+    expect(save.disabled).toBe(false);
+    save.click();
     expect(api.guardar).toHaveBeenCalledWith(0, expect.objectContaining({nombre: 'Nuevo', revision: 'r1'})); expect(component.selectedId).toBe(3); fixture.destroy();
   });
   it('edits a membership in its actual subgroup and surfaces stale-configuration conflicts', () => {

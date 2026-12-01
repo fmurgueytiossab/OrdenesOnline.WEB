@@ -36,11 +36,9 @@ a { -webkit-tap-highlight-color: transparent; }
 }
 
 .page-header,
-.filter-heading,
 .results-heading,
 .pagination,
-.header-actions,
-.dialog-actions {
+.header-actions {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -65,13 +63,15 @@ h3,
 p { margin-top: 0; }
 
 h1 {
-  margin-bottom: 0.45rem;
+  margin: 0;
   font-size: clamp(1.8rem, 3vw, 2.6rem);
+  line-height: 1.15;
   letter-spacing: -0.045em;
 }
 
+.page-header .tracking-intro { margin-top: .45rem; }
+
 .page-header p,
-.filter-heading p,
 .results-heading p,
 .dialog-copy,
 .empty-state p {
@@ -82,8 +82,7 @@ h1 {
 
 .primary-button,
 .secondary-button,
-.danger-button,
-.search-button {
+.danger-button {
   min-height: 2.75rem;
   display: inline-flex;
   align-items: center;
@@ -97,15 +96,13 @@ h1 {
   cursor: pointer;
 }
 
-.primary-button,
-.search-button {
+.primary-button {
   color: #fff;
   background: var(--blue);
   box-shadow: 0 0.35rem 0.8rem rgba(31, 94, 255, 0.18);
 }
 
-.primary-button:hover,
-.search-button:hover { background: var(--blue-dark); }
+.primary-button:hover { background: var(--blue-dark); }
 
 .secondary-button {
   color: #344054;
@@ -201,7 +198,21 @@ h1 {
   background: var(--blue);
 }
 
-.filters,
+.filters { margin-bottom: 1rem; }
+.filters app-portal-filters { --portal-filters-field-width: 38.5rem; }
+.filters app-portal-filters.today-period { --portal-filters-field-width: 49rem; }
+.tracking-period-fields { display: flex; flex-wrap: wrap; flex: 0 0 min(100%, 10.75rem); gap: .75rem; min-width: 0; }
+.tracking-period-fields.custom-period { flex-basis: 100%; }
+.tracking-period-fields .period-filter { flex: 0 1 min(100%, 10.75rem); }
+.tracking-period-error { flex: 1 0 100%; margin: 0; color: #b42318; font-size: .84rem; }
+@media (max-width: 34rem) {
+  .custom-period .period-filter:first-child { flex-basis: 100%; }
+  .custom-period .period-filter:not(:first-child) { flex: 1 1 8.5rem; }
+  :host ::ng-deep .custom-period .mat-mdc-form-field-infix { width: auto; }
+}
+.status-filter { flex: 0 0 min(100%, 8.25rem); }
+.operation-filter { flex: 0 0 min(100%, 10.75rem); }
+
 .results {
   margin-bottom: 1rem;
   padding: 1.35rem;
@@ -211,103 +222,22 @@ h1 {
   box-shadow: 0 0.35rem 1.25rem rgba(16, 24, 40, 0.045);
 }
 
-.filter-heading,
 .results-heading { margin-bottom: 1.15rem; }
+.results-heading h2 { margin-bottom: .2rem; font-size: 1.05rem; }
+.results-heading p { font-size: .84rem; }
 
-.filter-heading h2,
-.results-heading h2 {
-  margin-bottom: 0.2rem;
-  font-size: 1.05rem;
-}
-
-.filter-heading p,
-.results-heading p { font-size: 0.84rem; }
-
-.filter-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: .75rem;
-}
-
-.filter-action-divider {
-  flex: 0 0 1px;
-  height: 1.75rem;
-  background: #d0d5dd;
-}
-
-.clear-button {
-  color: var(--blue-dark);
-  background: var(--blue-soft);
-  border-color: #c7d7fe;
-  white-space: nowrap;
-}
-
-.clear-button:hover { background: #dce7ff; }
-
-.filter-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
-  align-items: end;
-  gap: 0.9rem;
-}
-
-.filter-grid > label,
-.filter-control {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-}
-
-.filter-grid > label span,
-.filter-control > label,
-.reason-field > span {
-  color: #344054;
-  font-size: 0.8rem;
-  font-weight: 700;
-}
-
-.plain-filter input,
+.reason-field > span { color: #344054; font-size: .8rem; font-weight: 700; }
 .reason-field textarea {
   width: 100%;
   min-height: 2.75rem;
-  padding: 0.65rem 0.75rem;
+  padding: .65rem .75rem;
   color: #101828;
   background: #fff;
   border: 1px solid #d0d5dd;
-  border-radius: 0.6rem;
+  border-radius: .6rem;
   outline: none;
 }
-
-.plain-filter input:focus,
-.reason-field textarea:focus {
-  border-color: var(--blue);
-  box-shadow: 0 0 0 0.2rem rgba(31, 94, 255, 0.11);
-}
-
-.material-filter-field {
-  width: 100%;
-  --mat-form-field-container-height: 2.75rem;
-  --mat-form-field-container-vertical-padding: 0.62rem;
-}
-
-:host ::ng-deep .material-filter-field .mat-mdc-text-field-wrapper {
-  height: 2.75rem;
-  padding-left: 0.75rem;
-  padding-right: 0.65rem;
-}
-
-:host ::ng-deep .material-filter-field .mat-mdc-form-field-infix {
-  min-height: 2.75rem;
-  padding-top: 0.66rem;
-  padding-bottom: 0.66rem;
-}
-
-:host ::ng-deep .material-filter-field .mat-mdc-form-field-subscript-wrapper {
-  display: none;
-}
-
-.search-button { min-width: 7rem; }
+.reason-field textarea:focus { border-color: var(--blue); box-shadow: 0 0 0 .2rem #1f5eff1c; }
 
 .updated-label {
   display: inline-flex;
@@ -557,8 +487,6 @@ td small {
 .danger-button:hover { background: #b42318; }
 .danger-button:disabled { opacity: 0.45; cursor: not-allowed; }
 
-.dialog-actions { justify-content: flex-end; margin-top: 1.25rem; }
-
 .toast {
   position: fixed;
   z-index: 30;
@@ -587,11 +515,6 @@ td small {
   border: 0;
 }
 
-@media (max-width: 68rem) {
-  .filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .filter-actions { grid-column: 1 / -1; }
-}
-
 @media (max-width: 48rem) {
   .tracking-page { padding: 1.25rem 0.8rem 3rem; }
   .page-header { align-items: flex-start; flex-direction: column; }
@@ -603,13 +526,7 @@ td small {
 }
 
 @media (max-width: 34rem) {
-  .header-actions,
-  .filter-heading,
-  .dialog-actions { align-items: stretch; flex-direction: column; }
-  .filter-grid { grid-template-columns: 1fr; }
-  .filter-actions button { flex: 1; min-width: 0; padding-inline: .45rem; }
-  .dialog-actions button,
-  .dialog-actions a { width: 100%; }
+  .header-actions { align-items: stretch; flex-direction: column; }
 }
 
 .order-status {
@@ -641,5 +558,5 @@ td small {
 .cancel-order-button:hover:not(:disabled) { background: #fff0ef; }
 .cancel-order-button:disabled { opacity: .55; cursor: not-allowed; }
 .cancel-order-button:focus-visible { outline: 2px solid #b42318; outline-offset: 2px; }
-.cancel-order-button.confirm-cancellation { background: #b42318; border-color: #b42318; color: #fff; }
-.cancel-order-button.confirm-cancellation:hover:not(:disabled) { background: #912018; }
+
+.budget-note { display: block; margin-top: .15rem; color: var(--muted); font-size: .75rem; }

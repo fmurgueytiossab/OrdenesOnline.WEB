@@ -54,9 +54,10 @@
         </table>
       </app-portal-table>
     </section>
-    @if (confirmarId) {<app-portal-modal title="Cancelar ausencia" [compact]="true" [busy]="busy" (closed)="confirmarId = 0">
-      <p>¿Confirmas que deseas cancelar esta ausencia? El registro se conservará en tu historial.</p>
-      <div class="actions confirmation-actions"><button mat-stroked-button type="button" (click)="confirmarId = 0" [disabled]="busy">Volver</button><button mat-flat-button type="button" class="danger" (click)="cancelar(confirmarId)" [disabled]="busy">Confirmar cancelación</button></div>
+    @if (confirmarId) {<app-portal-modal title="Cancelar ausencia" [compact]="true" [busy]="busy"
+      cancelLabel="Volver" confirmLabel="Confirmar cancelación" [danger]="true"
+      (confirmed)="cancelar(confirmarId)" (closed)="confirmarId = 0">
+      <p class="modal-message">¿Confirmas que deseas cancelar esta ausencia? El registro se conservará en tu historial.</p>
     </app-portal-modal>}
   } @else if (busy) {<p role="status">Cargando disponibilidad…</p>}
 </div>

@@ -55,13 +55,14 @@ export class OrderFormComponent implements OnInit {
   @Output() instrumentChanged = new EventEmitter<string>();
 
   tipo = 'Compra';
+  modoCantidad: 'cantidad' | 'monto' = 'cantidad';
   cantidad: number | null = null;
   instrumento = '';
   esAMercado = false;
   tipoOrden = 'Limite';
   precio: number | null = null;
   mercado = '';
-  montoManual: number | null = null;
+  textoMontoManual = '';
   moneda = '';
   descripcionMoneda = '';
   tipoVigencia = 'Hoy';
@@ -115,14 +116,36 @@ export class OrderFormComponent implements OnInit {
     this.valorService.getAll().subscribe({
       next: (data) => {
         this.valores = data;
+        if (this.initialValue?.instrumento && this.instrumento === this.initialValue.instrumento) {
+          this.validateInstrument();
+        }
       },
       error: () => this.showError('No se pudo cargar el catálogo de instrumentos'),
     });
   }
 
+  get porMonto(): boolean { return this.modoCantidad === 'monto'; }
+  get monedaTicker(): string { return this.moneda === '01' ? 'PEN' : this.moneda === '02' ? 'USD' : ''; }
+
+  get montoManual(): number | null {
+    return /\d/.test(this.textoMontoManual) ? Number(this.textoMontoManual.replaceAll(',', '')) : null;
+  }
+
+  set montoManual(monto: number | null) {
+    this.textoMontoManual = monto === null ? '' : this.formatearMonto(String(monto));
+  }
+
+  get montoManualValido(): boolean {
+    const monto = this.montoManual;
+    if (monto === null || monto <= 0) return false;
+    const centavos = Math.round(monto * 100);
+    return Number.isSafeInteger(centavos) && monto === centavos / 100
+      && !/\.\d{2}\d*[1-9]/.test(this.textoMontoManual);
+  }
+
   get monto(): number | null {
+    if (this.porMonto) return this.montoManual;
     if (this.cantidad === null) return null;
-    if (this.cantidad === 0) return this.montoManual;
     if (this.cantidad > 0 && this.esAMercado) return null;
     if (this.cantidad > 0 && this.precio !== null) {
       return Number((this.cantidad * this.precio).toFixed(2));
@@ -165,7 +188,7 @@ export class OrderFormComponent implements OnInit {
       return;
     }
 
-    if (!this.tipo || !this.instrumento || this.cantidad === null || (!this.esAMercado && this.precio === null)) {
+    if (!this.tipo || !this.instrumento || (!this.esAMercado && this.precio === null)) {
       this.showError('Complete todos los campos obligatorios');
       return;
     }
@@ -181,28 +204,38 @@ export class OrderFormComponent implements OnInit {
       return;
     }
 
-    if (this.cantidad < 0 || (!this.esAMercado && (this.precio ?? 0) <= 0)) {
-      this.showError('Cantidad y precio deben ser mayores a cero');
+    if (!this.esAMercado && (this.precio ?? 0) <= 0) {
+      this.showError('El precio límite debe ser mayor a cero');
       return;
     }
 
-    if (this.cantidad === 0 && this.montoManual === null) {
-      this.showError('Debe ingresar un monto');
-      return;
-    }
-
-    if (this.cantidad === 0 && this.precio !== null && (this.montoManual ?? 0) < this.precio) {
-      this.showError('El monto debe ser mayor o igual al precio');
+    const cantidad = this.porMonto ? 0 : this.cantidad ?? 0;
+    const monto = this.monto;
+    if (this.porMonto) {
+      if (!this.monedaTicker) {
+        this.showError('Selecciona un ticker con moneda definida para enviar por monto');
+        return;
+      }
+      if (monto === null || !this.montoManualValido) {
+        this.showError('Ingresa un monto positivo con hasta dos decimales');
+        return;
+      }
+      if (!this.esAMercado && this.precio !== null && monto < this.precio) {
+        this.showError('El monto debe ser mayor o igual al precio límite');
+        return;
+      }
+    } else if (!Number.isInteger(cantidad) || cantidad <= 0 || cantidad > 2147483647) {
+      this.showError('Ingresa una cantidad entera de títulos mayor a cero, dentro del límite admitido');
       return;
     }
 
     this.orderSubmitted.emit({
       tipo: this.tipo,
-      cantidad: this.cantidad,
+      cantidad,
       instrumento: this.instrumento,
       tipoOrden: this.tipoOrden,
-      precio: this.precio,
-      monto: this.monto,
+      precio: this.esAMercado ? null : this.precio,
+      monto,
       mercado: this.mercado,
       moneda: this.descripcionMoneda,
       vigencia: this.buildValidity(),
@@ -212,6 +245,7 @@ export class OrderFormComponent implements OnInit {
   reset(): void {
     this.instrumentChanged.emit('');
     this.tipo = 'Compra';
+    this.modoCantidad = 'cantidad';
     this.cantidad = null;
     this.instrumento = '';
     this.esAMercado = false;
@@ -227,6 +261,7 @@ export class OrderFormComponent implements OnInit {
   }
 
   filterValues(text: string): void {
+    this.aplicarMoneda('');
     this.instrumentChanged.emit('');
     if (!text) {
       this.valoresFiltrados = [];
@@ -237,29 +272,65 @@ export class OrderFormComponent implements OnInit {
   }
 
   validateInstrument(): void {
-    const selected = this.valores.find(
-      (value) => value.mnemo.toLowerCase() === this.instrumento.toLowerCase(),
-    );
-    if (!selected) {
-      this.instrumento = '';
-      this.moneda = '';
-      this.descripcionMoneda = '';
-    }
-    this.instrumentChanged.emit(selected?.mnemo ?? '');
+    this.confirmarInstrumento(this.instrumento);
   }
 
   selectInstrument(mnemo: string): void {
-    this.instrumentChanged.emit(mnemo);
-    this.instrumento = mnemo;
     this.valoresFiltrados = [];
-    const selected = this.valores.find((value) => value.mnemo === mnemo);
-    this.moneda = selected?.comon ?? '';
-    this.descripcionMoneda = this.moneda === '01' ? 'Soles' : this.moneda === '02' ? 'Dólares' : '';
+    this.confirmarInstrumento(mnemo);
   }
 
-  updateAmount(event: Event): void {
-    const value = Number((event.target as HTMLInputElement).value);
-    this.montoManual = value < 0 ? 0 : value;
+  private confirmarInstrumento(texto: string): void {
+    const ticker = texto.trim().toUpperCase();
+    const candidatos = this.valores.filter(valor => valor.mnemo.trim().toUpperCase() === ticker);
+    const monedas = new Set(candidatos.map(valor => valor.comon.trim()));
+    this.instrumento = candidatos[0]?.mnemo.trim() ?? '';
+    this.aplicarMoneda(monedas.size === 1 ? candidatos[0].comon.trim() : '');
+    this.instrumentChanged.emit(this.instrumento);
+  }
+
+  private aplicarMoneda(codigo: string): void {
+    if (this.moneda && this.moneda !== codigo) this.montoManual = null;
+    this.moneda = codigo;
+    this.descripcionMoneda = codigo === '01' ? 'Soles' : codigo === '02' ? 'Dólares' : '';
+  }
+
+  editarMontoManual(input: HTMLInputElement, event: Event): void {
+    const { data, inputType } = event as InputEvent;
+    const pos = input.selectionStart ?? input.value.length;
+    const texto = inputType === 'insertText' && data === ','
+      ? `${input.value.slice(0, pos - 1)}.${input.value.slice(pos)}`
+      : input.value;
+    const montoSinSeparadores = texto.replaceAll(',', '');
+    const datoPegado = inputType === 'insertFromPaste' || inputType === 'insertFromDrop';
+    // Validate the copied text before removing separators to avoid changing its value.
+    const formatoPegado = /^-?(?:\d+|\d{1,3}(?:,\d{3})+)?(?:\.\d*)?$/;
+    if (!/^-?\d*(?:\.\d*)?$/.test(montoSinSeparadores) || (datoPegado && !formatoPegado.test(data ?? texto))) {
+      input.value = this.textoMontoManual;
+      const anterior = Math.max(0, pos - (data?.length ?? 0));
+      input.setSelectionRange(anterior, anterior);
+      return;
+    }
+
+    const textoFormateado = this.formatearMonto(montoSinSeparadores);
+    if (input.value !== textoFormateado) {
+      // Keep the caret next to the same digit when the thousands groups change.
+      const caracteres = texto.slice(0, pos).replaceAll(',', '').length;
+      let cursor = 0;
+      for (let leidos = 0; leidos < caracteres; cursor++) {
+        if (textoFormateado[cursor] !== ',') leidos++;
+      }
+      if (inputType === 'deleteContentForward' && textoFormateado[cursor] === ',') cursor++;
+      input.value = textoFormateado;
+      input.setSelectionRange(cursor, cursor);
+    }
+    this.textoMontoManual = textoFormateado;
+  }
+
+  private formatearMonto(texto: string): string {
+    const [entero, decimales] = texto.split('.');
+    const agrupado = entero.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return decimales === undefined ? agrupado : `${agrupado}.${decimales}`;
   }
 
   formatPrice(): void {
@@ -303,14 +374,15 @@ export class OrderFormComponent implements OnInit {
   private applyInitialValue(value: Partial<OrderFormValue>): void {
     this.tipo = value.tipo ?? this.tipo;
     this.cantidad = value.cantidad ?? this.cantidad;
+    this.modoCantidad = value.cantidad === 0 && (value.monto ?? 0) > 0 ? 'monto' : 'cantidad';
     this.instrumento = value.instrumento ?? this.instrumento;
     this.esAMercado = value.tipoOrden?.toLowerCase() === 'mercado';
     this.tipoOrden = this.esAMercado ? 'Mercado' : 'Limite';
     this.precio = this.esAMercado ? null : (value.precio ?? this.precio);
     this.mercado = value.mercado ?? this.mercado;
     this.montoManual = value.monto ?? this.montoManual;
-    this.moneda = value.moneda === 'Dólares' ? '02' : value.moneda === 'Soles' ? '01' : '';
-    this.descripcionMoneda = value.moneda ?? this.descripcionMoneda;
+    const moneda = value.moneda?.trim().toUpperCase();
+    this.aplicarMoneda(moneda === 'USD' || moneda === 'DÓLARES' ? '02' : moneda === 'PEN' || moneda === 'SOLES' ? '01' : '');
     this.tipoVigencia = 'Hoy';
   }
 

@@ -1,5 +1,5 @@
 import { CdkScrollable } from '@angular/cdk/scrolling';
-import { Component, Input } from '@angular/core';
+import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -22,10 +22,10 @@ export class TablePagination {
 
 @Component({selector: 'app-portal-table', standalone: true, imports: [CdkScrollable, FormsModule, MatButtonModule, MatFormFieldModule, MatSelectModule],
   template: `<div class="portal-table">
-    <div class="portal-table-scroll" cdkScrollable [class.extended-page]="pagination.size > 5" role="region" [attr.aria-label]="'Tabla de ' + label" tabindex="0"><ng-content /></div>
+    <div class="portal-table-scroll" cdkScrollable [class.extended-page]="scrollLongPages && pagination.size > 5" role="region" [attr.aria-label]="'Tabla de ' + label" tabindex="0"><ng-content /></div>
     <div class="portal-table-pagination"><span role="status">Mostrando {{pagination.start(total)}} – {{pagination.end(total)}} / {{total}}</span>
-      <div class="pagination-controls"><mat-form-field class="pagination-size" appearance="outline" subscriptSizing="dynamic"><mat-label>Filas por página</mat-label><mat-select [ngModel]="pagination.size" (ngModelChange)="pagination.changeSize($event)" panelClass="tracking-select-panel">@for (size of pagination.sizes; track size) {<mat-option [value]="size">{{size}}</mat-option>}</mat-select></mat-form-field>
-        <nav [attr.aria-label]="'Paginación de ' + label"><button mat-stroked-button type="button" (click)="pagination.previous(total)" [disabled]="pagination.current(total) <= 1">Anterior</button><button mat-stroked-button type="button" (click)="pagination.next(total)" [disabled]="pagination.current(total) >= pagination.pages(total)">Siguiente</button></nav>
+      <div class="pagination-controls"><mat-form-field class="pagination-size" appearance="outline" subscriptSizing="dynamic"><mat-label>Filas por página</mat-label><mat-select [ngModel]="pagination.size" [ngModelOptions]="{standalone: true}" (ngModelChange)="changeSize($event)" panelClass="tracking-select-panel">@for (size of pagination.sizes; track size) {<mat-option [value]="size">{{size}}</mat-option>}</mat-select></mat-form-field>
+        <nav [attr.aria-label]="'Paginación de ' + label"><button mat-stroked-button type="button" (click)="changePage('previous')" [disabled]="pagination.current(total) <= 1">Anterior</button><button mat-stroked-button type="button" (click)="changePage('next')" [disabled]="pagination.current(total) >= pagination.pages(total)">Siguiente</button></nav>
       </div>
     </div>
   </div>`,
@@ -33,5 +33,17 @@ export class TablePagination {
 export class PortalTableComponent {
   @Input({required: true}) pagination!: TablePagination;
   @Input() total = 0;
+  @Input() scrollLongPages = true;
   @Input() label = 'registros';
+  @Output() pageChange = new EventEmitter<void>();
+
+  changeSize(size: number) {
+    this.pagination.changeSize(size);
+    this.pageChange.emit();
+  }
+
+  changePage(direction: 'previous' | 'next') {
+    this.pagination[direction](this.total);
+    this.pageChange.emit();
+  }
 }

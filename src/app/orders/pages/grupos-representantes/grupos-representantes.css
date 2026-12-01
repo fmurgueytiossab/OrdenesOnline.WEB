@@ -1,3 +1,30 @@
 @import "../../../shared/representantes-ui.css";
 
 .member-add-actions{justify-content:flex-end;margin-top:24px}
+
+.group-editor-modal { --portal-modal-width: 40rem; }
+.member-editor-modal { --portal-modal-width: 37rem; }
+.group-editor { display: grid; gap: .9rem; }
+.group-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.group-editor mat-form-field { min-width: 0; }
+.editor-options { display: grid; justify-items: start; gap: .125rem; margin: 0; }
+.editor-options legend { margin-bottom: .25rem; }
+.editor-options mat-checkbox { margin: 0; }
+.option-help { margin: 0 0 0 2.1rem; font-size: .8rem; }
+.membership-context {
+  display: grid;
+  gap: .65rem 1rem;
+  margin: 0;
+  padding: .7rem .8rem;
+  border: 1px solid #e4e7ec;
+  border-radius: .65rem;
+  background: #f8fafc;
+  overflow-wrap: anywhere;
+}
+.membership-context.with-member { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.membership-context dt { color: #475467; font-size: .75rem; margin-bottom: .2rem; }
+.membership-context dd { margin: 0; }
+.membership-context dd + dd { margin-top: .15rem; }
+@media (max-width: 575px) {
+  .group-fields, .membership-context.with-member { grid-template-columns: 1fr; }
+}

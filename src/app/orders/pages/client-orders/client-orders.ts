@@ -135,9 +135,11 @@ export class ClientOrdersComponent {
           cantidad: sourceOrder.proposedQuantity,
           instrumento: sourceOrder.instrument,
           precio: sourceOrder.price,
-          monto: sourceOrder.price === null
+          tipoOrden: sourceOrder.proposedAmount != null && sourceOrder.price === null ? 'Mercado' : undefined,
+          monto: sourceOrder.proposedAmount ?? (sourceOrder.price === null
             ? null
-            : sourceOrder.proposedQuantity * sourceOrder.price,
+            : sourceOrder.proposedQuantity * sourceOrder.price),
+          moneda: sourceOrder.currency ?? undefined,
           mercado: '01',
         }
       : null;

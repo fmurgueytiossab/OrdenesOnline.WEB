@@ -62,6 +62,9 @@ export class GruposRepresentantesComponent implements OnInit {
   abrirMiembro() { this.resetMember(); this.error = ''; this.mostrarMiembro = true; }
   resetMember() { this.mostrarMiembro = false; this.miembro = {representanteId: 0, activo: true, incluyeDescendientes: false, editando: false}; }
   editarMiembro(grupoId: number, member: GrupoMiembro) { this.select(grupoId); this.miembro = {representanteId: member.representanteId, activo: member.activo, incluyeDescendientes: member.incluyeDescendientes, editando: true}; this.mostrarMiembro = true; }
+  get integranteEditado() {
+    return this.selected?.miembros.find(m => m.representanteId === this.miembro.representanteId);
+  }
   yaPertenece(id: number) { return !this.miembro.editando && !!this.selected?.miembros.some(m => m.representanteId === id && m.activo); }
   guardarMiembro() {
     if (!this.data || !this.selected || !this.miembro.representanteId || this.busy) return;

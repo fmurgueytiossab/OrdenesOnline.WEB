@@ -31,7 +31,7 @@ export class GestionRepresentantesComponent implements OnInit {
   readonly status = signal<'todos' | 'activos' | 'inactivos'>('todos');
   readonly pagination = new TablePagination();
   readonly editor = signal<{ id: number | null; datos: DatosRepresentante } | null>(null);
-  readonly baja = signal<RepresentanteAdministrado | null>(null);
+  readonly cambioEstado = signal<RepresentanteAdministrado | null>(null);
 
   readonly filtered = computed(() => {
     const query = this.search().trim().toLocaleLowerCase();
@@ -65,14 +65,14 @@ export class GestionRepresentantesComponent implements OnInit {
     });
   }
 
-  confirmarBaja(row: RepresentanteAdministrado) {
+  confirmarCambioEstado(row: RepresentanteAdministrado) {
     this.error.set('');
-    this.baja.set(row);
+    this.cambioEstado.set(row);
   }
 
   cerrar() {
     this.editor.set(null);
-    this.baja.set(null);
+    this.cambioEstado.set(null);
     this.error.set('');
   }
 
@@ -93,13 +93,16 @@ export class GestionRepresentantesComponent implements OnInit {
     this.run(this.service.guardar(editor.id, data.revision, datos), 'No se pudo guardar el representante.', message);
   }
 
-  darDeBaja() {
-    const row = this.baja();
+  guardarEstado() {
+    const row = this.cambioEstado();
     const data = this.data();
     if (!row || !data) return;
 
-    this.run(this.service.darDeBaja(row.representanteId, data.revision), 'No se pudo dar de baja al representante.',
-      'Representante dado de baja.');
+    this.run(
+      this.service.cambiarEstado(row.representanteId, data.revision, !row.activo),
+      row.activo ? 'No se pudo dar de baja al representante.' : 'No se pudo reactivar al representante.',
+      row.activo ? 'Representante dado de baja.' : 'Representante reactivado.',
+    );
   }
 
   private run(request: Observable<AdministracionRepresentantes>, fallback: string, success?: string) {

@@ -114,7 +114,8 @@
 }
 .conditions-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
 .validity-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-.validity-grid:has(.amount-field:nth-child(3)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.quantity-mode { display: flex; flex-wrap: wrap; gap: .25rem .75rem; margin: 0 0 .65rem -.4rem; }
+.conditions-grid [matTextSuffix] { font-size: .82rem; font-weight: 700; color: #475467; }
 
 .control-group {
   min-width: 0;
@@ -249,14 +250,15 @@
 
 .currency-field input { color: #475467; font-weight: 700; }
 
-.amount-field input {
-  color: #475467;
-  font-weight: 700;
-}
+.amount-entry { display: flex; align-items: baseline; gap: .4rem; }
 
-:host ::ng-deep .amount-field:has(input[readonly]) .mat-mdc-text-field-wrapper {
-  background: #f8fafc;
-}
+.amount-value { display: inline-grid; min-width: 0; }
+.amount-value > * { grid-area: 1 / 1; }
+.amount-value input { min-width: 0; }
+.amount-value > span { visibility: hidden; white-space: pre; overflow: hidden; padding-right: 1px; }
+
+.amount-currency { flex: none; color: #475467; font-size: .85em; font-weight: 700; }
+.amount-error { color: #b42318; }
 
 .market-toggle {
   min-height: 4.55rem;
@@ -346,8 +348,6 @@
 @media (max-width: 58rem) {
   .conditions-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .market-toggle { grid-column: 1 / -1; }
-  .validity-grid:has(.amount-field:nth-child(3)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .validity-grid:has(.amount-field:nth-child(3)) .amount-field { grid-column: 1 / -1; }
 }
 
 @media (max-width: 43rem) {
@@ -355,10 +355,8 @@
   .operation-grid,
   .instrument-grid,
   .conditions-grid,
-  .validity-grid,
-  .validity-grid:has(.amount-field:nth-child(3)) { grid-template-columns: 1fr; }
-  .market-toggle,
-  .validity-grid:has(.amount-field:nth-child(3)) .amount-field { grid-column: auto; }
+  .validity-grid { grid-template-columns: 1fr; }
+  .market-toggle { grid-column: auto; }
   .order-summary { grid-template-columns: auto 1fr; }
   .summary-tags { grid-column: 1 / -1; justify-content: flex-start; }
 }

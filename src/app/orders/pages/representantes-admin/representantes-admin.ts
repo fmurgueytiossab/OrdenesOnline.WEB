@@ -1,3 +1,4 @@
+import { PortalFiltersComponent } from '../../../shared/portal-filters';
 import { PortalTableComponent, TablePagination } from '../../../shared/portal-table';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { ActivatedRoute, Router, CanActivateFn } from '@angular/router';
@@ -14,7 +15,7 @@ type Tab = 'usuarios' | 'gestores' | 'grupos' | 'miembros' | 'reglas' | 'perfile
 interface Filtros { texto: string; estado: string; persona: number; grupo: number; renta: string; accion: string; desde: string; hasta: string; }
 const vacios = (): Filtros => ({texto: '', estado: '', persona: 0, grupo: 0, renta: '', accion: '', desde: '', hasta: ''});
 
-@Component({selector: 'app-representantes-admin', standalone: true, imports: [...REPRESENTANTES_UI, ResponsibleListComponent, PortalTableComponent], templateUrl: './representantes-admin.html', styleUrl: './representantes-admin.css'})
+@Component({selector: 'app-representantes-admin', standalone: true, imports: [...REPRESENTANTES_UI, ResponsibleListComponent, PortalTableComponent, PortalFiltersComponent], templateUrl: './representantes-admin.html', styleUrl: './representantes-admin.css'})
 export class RepresentantesAdminComponent implements OnInit {
   private readonly api = inject(RepresentantesConfiguracionService);
   private readonly cdr = inject(ChangeDetectorRef);
@@ -23,6 +24,16 @@ export class RepresentantesAdminComponent implements OnInit {
   auditoria: {auditoriaId: number; actorRepresentanteId: number; entidad: string; clave: string; fechaUtc: string}[] = [];
   busy = false; error = ''; enabled = false; tab: Tab = 'usuarios';
   readonly tabs: Tab[] = ['usuarios', 'gestores', 'grupos', 'miembros', 'reglas', 'perfiles', 'ausencias', 'auditoría'];
+  readonly titulosResultados: Record<Tab, string> = {
+    usuarios: 'Representantes',
+    gestores: 'Asignaciones de gestores',
+    grupos: 'Grupos',
+    miembros: 'Integrantes',
+    reglas: 'Reglas de responsables',
+    perfiles: 'Perfiles descriptivos',
+    ausencias: 'Ausencias',
+    'auditoría': 'Últimos cambios',
+  };
   readonly filtros = Object.fromEntries(this.tabs.map(t => [t, vacios()])) as Record<Tab, Filtros>;
   get filtro() { return this.filtros[this.tab]; }
   get filtraPersona() { return ['gestores', 'miembros', 'reglas', 'perfiles', 'ausencias', 'auditoría'].includes(this.tab); }

@@ -4,26 +4,101 @@
   @if (!enabled) {<p class="notice">El nuevo alcance está pendiente de activación.</p>}
   @if (config; as c) {
     <div class="summary-cards"><article><strong>{{c.usuarios.length}}</strong><span>Representantes</span></article><article><strong>{{c.grupos.length}}</strong><span>Grupos</span></article><article><strong>{{c.gestores.length}}</strong><span>Asignaciones de gestor</span></article><article><strong>{{c.ausencias.length}}</strong><span>Ausencias registradas</span></article></div>
-    <nav class="summary-tabs" aria-label="Secciones del resumen">@for (t of tabs; track t) {<button mat-stroked-button type="button" [class.selected]="tab === t" (click)="tab = t">{{t}}</button>}</nav>
-    <section class="summary-results">
-      <div class="fields summary-filters">
-        <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Buscar en {{tab}}</mat-label><input matInput [(ngModel)]="filtro.texto" (ngModelChange)="filtrar()" placeholder="Nombre, código o texto"></mat-form-field>
-        @if (filtraPersona) {<mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>{{tab === 'reglas' ? 'Titular' : tab === 'auditoría' ? 'Actor' : 'Representante'}}</mat-label><mat-select [(ngModel)]="filtro.persona" (ngModelChange)="filtrar()" panelClass="tracking-select-panel"><mat-option [value]="0">Todos</mat-option>@for (u of c.usuarios; track u.representanteId) {<mat-option [value]="u.representanteId">{{u.nombre}}</mat-option>}</mat-select></mat-form-field>}
-        @if (filtraEstado) {<mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Estado</mat-label><mat-select [(ngModel)]="filtro.estado" (ngModelChange)="filtrar()" panelClass="tracking-select-panel"><mat-option value="">Todos</mat-option><mat-option value="activo">{{tab === 'reglas' ? 'Vigentes' : 'Activos'}}</mat-option><mat-option value="inactivo">{{tab === 'reglas' ? 'Históricas / inactivas' : 'Inactivos'}}</mat-option></mat-select></mat-form-field>}
-        @if (tab === 'grupos' || tab === 'miembros') {<mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>{{tab === 'grupos' ? 'Grupo padre' : 'Grupo'}}</mat-label><mat-select [(ngModel)]="filtro.grupo" (ngModelChange)="filtrar()" panelClass="tracking-select-panel"><mat-option [value]="0">Todos</mat-option>@for (g of c.grupos; track g.grupoId) {<mat-option [value]="g.grupoId">{{g.nombre}}</mat-option>}</mat-select></mat-form-field>}
-        @if (tab === 'reglas' || tab === 'perfiles') {<mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Renta</mat-label><mat-select [(ngModel)]="filtro.renta" (ngModelChange)="filtrar()" panelClass="tracking-select-panel"><mat-option value="">Todas</mat-option><mat-option value="RF">RF</mat-option><mat-option value="RV">RV</mat-option></mat-select></mat-form-field>}
-        @if (tab === 'reglas') {<mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Acción</mat-label><mat-select [(ngModel)]="filtro.accion" (ngModelChange)="filtrar()" panelClass="tracking-select-panel"><mat-option value="">Todas</mat-option><mat-option value="ENVIO_ORDEN">Envío de orden</mat-option><mat-option value="ENVIO_OPERACION">Ejecución de operación</mat-option></mat-select></mat-form-field>}
-        @if (tab === 'ausencias') {<mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Estado</mat-label><mat-select [(ngModel)]="filtro.estado" (ngModelChange)="filtrar()" panelClass="tracking-select-panel"><mat-option value="">Todos</mat-option>@for (state of ['VIGENTE', 'PROGRAMADA', 'FINALIZADA', 'CANCELADA']; track state) {<mat-option [value]="state">{{estadoNombre(state)}}</mat-option>}</mat-select></mat-form-field>}
-        @if (filtraFechas) {
-          <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Desde</mat-label><input matInput [matDatepicker]="desdePicker" [(ngModel)]="desdeDate" (ngModelChange)="filtrar()"><mat-datepicker-toggle matIconSuffix [for]="desdePicker" /><mat-datepicker #desdePicker /></mat-form-field>
-          <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Hasta</mat-label><input matInput [matDatepicker]="hastaPicker" [(ngModel)]="hastaDate" [min]="desdeDate" (ngModelChange)="filtrar()"><mat-datepicker-toggle matIconSuffix [for]="hastaPicker" /><mat-datepicker #hastaPicker /></mat-form-field>
-        }
+    <nav class="summary-tabs" aria-label="Secciones del resumen">@for (t of tabs; track t) {<button mat-stroked-button type="button" [class.selected]="tab === t" [attr.aria-pressed]="tab === t" (click)="tab = t">{{t}}</button>}</nav>
+    <app-portal-filters class="summary-filters" title="Filtros" (cleared)="limpiarFiltros()">
+      <label class="portal-filter-field">
+        <span class="portal-filter-label">Buscar en {{tab}}</span>
+        <input class="portal-filter-input" type="search" [(ngModel)]="filtro.texto" (ngModelChange)="filtrar()">
+      </label>
+      @if (filtraPersona) {
+        <div class="portal-filter-field">
+          <span class="portal-filter-label" id="summary-person-label">{{tab === 'reglas' ? 'Titular' : tab === 'auditoría' ? 'Actor' : 'Representante'}}</span>
+          <mat-form-field class="portal-filter-control" appearance="outline" subscriptSizing="dynamic">
+            <mat-select aria-labelledby="summary-person-label" [(ngModel)]="filtro.persona" (ngModelChange)="filtrar()" panelClass="tracking-select-panel">
+              <mat-option [value]="0">Todos</mat-option>
+              @for (u of c.usuarios; track u.representanteId) { <mat-option [value]="u.representanteId">{{u.nombre}}</mat-option> }
+            </mat-select>
+          </mat-form-field>
+        </div>
+      }
+      @if (filtraEstado || tab === 'ausencias') {
+        <div class="portal-filter-field">
+          <span class="portal-filter-label" id="summary-status-label">Estado</span>
+          <mat-form-field class="portal-filter-control" appearance="outline" subscriptSizing="dynamic">
+            <mat-select aria-labelledby="summary-status-label" [(ngModel)]="filtro.estado" (ngModelChange)="filtrar()" panelClass="tracking-select-panel">
+              <mat-option value="">Todos</mat-option>
+              @if (tab === 'ausencias') {
+                @for (state of ['VIGENTE', 'PROGRAMADA', 'FINALIZADA', 'CANCELADA']; track state) {
+                  <mat-option [value]="state">{{estadoNombre(state)}}</mat-option>
+                }
+              } @else {
+                <mat-option value="activo">{{tab === 'reglas' ? 'Vigentes' : 'Activos'}}</mat-option>
+                <mat-option value="inactivo">{{tab === 'reglas' ? 'Históricas / inactivas' : 'Inactivos'}}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        </div>
+      }
+      @if (tab === 'grupos' || tab === 'miembros') {
+        <div class="portal-filter-field">
+          <span class="portal-filter-label" id="summary-group-label">{{tab === 'grupos' ? 'Grupo padre' : 'Grupo'}}</span>
+          <mat-form-field class="portal-filter-control" appearance="outline" subscriptSizing="dynamic">
+            <mat-select aria-labelledby="summary-group-label" [(ngModel)]="filtro.grupo" (ngModelChange)="filtrar()" panelClass="tracking-select-panel">
+              <mat-option [value]="0">Todos</mat-option>
+              @for (g of c.grupos; track g.grupoId) { <mat-option [value]="g.grupoId">{{g.nombre}}</mat-option> }
+            </mat-select>
+          </mat-form-field>
+        </div>
+      }
+      @if (tab === 'reglas' || tab === 'perfiles') {
+        <div class="portal-filter-field">
+          <span class="portal-filter-label" id="summary-income-label">Renta</span>
+          <mat-form-field class="portal-filter-control" appearance="outline" subscriptSizing="dynamic">
+            <mat-select aria-labelledby="summary-income-label" [(ngModel)]="filtro.renta" (ngModelChange)="filtrar()" panelClass="tracking-select-panel">
+              <mat-option value="">Todas</mat-option>
+              <mat-option value="RF">RF</mat-option>
+              <mat-option value="RV">RV</mat-option>
+            </mat-select>
+          </mat-form-field>
+        </div>
+      }
+      @if (tab === 'reglas') {
+        <div class="portal-filter-field">
+          <span class="portal-filter-label" id="summary-action-label">Acción</span>
+          <mat-form-field class="portal-filter-control" appearance="outline" subscriptSizing="dynamic">
+            <mat-select aria-labelledby="summary-action-label" [(ngModel)]="filtro.accion" (ngModelChange)="filtrar()" panelClass="tracking-select-panel">
+              <mat-option value="">Todas</mat-option>
+              <mat-option value="ENVIO_ORDEN">Envío de orden</mat-option>
+              <mat-option value="ENVIO_OPERACION">Ejecución de operación</mat-option>
+            </mat-select>
+          </mat-form-field>
+        </div>
+      }
+      @if (filtraFechas) {
+        <div class="portal-filter-field">
+          <label class="portal-filter-label" for="summary-date-from">Desde</label>
+          <mat-form-field class="portal-filter-control" appearance="outline" subscriptSizing="dynamic">
+            <input matInput id="summary-date-from" [matDatepicker]="desdePicker" [(ngModel)]="desdeDate" (ngModelChange)="filtrar()">
+            <mat-datepicker-toggle matIconSuffix [for]="desdePicker" /><mat-datepicker #desdePicker />
+          </mat-form-field>
+        </div>
+        <div class="portal-filter-field">
+          <label class="portal-filter-label" for="summary-date-to">Hasta</label>
+          <mat-form-field class="portal-filter-control" appearance="outline" subscriptSizing="dynamic">
+            <input matInput id="summary-date-to" [matDatepicker]="hastaPicker" [(ngModel)]="hastaDate" [min]="desdeDate" (ngModelChange)="filtrar()">
+            <mat-datepicker-toggle matIconSuffix [for]="hastaPicker" /><mat-datepicker #hastaPicker />
+          </mat-form-field>
+        </div>
+      }
+    </app-portal-filters>
+    @if (filtraFechas && !rangoValido) {<p class="filter-error" role="alert">La fecha Hasta debe ser igual o posterior a Desde.</p>}
+    <section class="summary-results" aria-labelledby="summary-results-title">
+      <div class="summary-results-heading">
+        <h2 id="summary-results-title">{{titulosResultados[tab]}}</h2>
+        <p role="status">{{resultados}} {{resultados === 1 ? 'resultado' : 'resultados'}}</p>
       </div>
-      @if (filtraFechas && !rangoValido) {<p class="filter-error" role="alert">La fecha Hasta debe ser igual o posterior a Desde.</p>}
-      <div class="filter-footer"><span role="status">{{resultados}} resultados</span><button mat-stroked-button type="button" (click)="limpiarFiltros()">Limpiar filtros</button></div>
       @switch (tab) {
       @case ('usuarios') {
-        <h2>Representantes</h2>
         <app-portal-table [pagination]="tablas.usuarios" [total]="totalUsuarios" label="representantes">
           <table class="portal-data-table"><thead><tr><th scope="col">#</th><th scope="col">Nombre</th><th scope="col">Correo</th><th scope="col">Cuenta</th></tr></thead><tbody>
             @for (u of tablas.usuarios.rows(usuariosFiltrados); track u.representanteId; let i = $index) {<tr><td>{{tablas.usuarios.start(totalUsuarios) + i}}</td><td>{{u.nombre}}</td><td>{{u.correoCorporativo}}</td><td>{{u.activo ? 'Activa' : 'Inactiva'}}</td></tr>}
@@ -31,13 +106,13 @@
           </tbody></table>
         </app-portal-table>
       }
-      @case ('gestores') {<h2>Asignaciones de gestores</h2><app-portal-table [pagination]="tablas['gestores']" [total]="gestoresFiltrados.length" label="asignaciones de gestores"><table class="portal-data-table"><thead><tr><th scope="col">#</th><th>Representante</th><th>Gestor</th><th>Estado</th></tr></thead><tbody>@for (g of tablas['gestores'].rows(gestoresFiltrados); track g.representanteId + ':' + g.codigoGestor; let i = $index) {<tr><td>{{tablas['gestores'].start(gestoresFiltrados.length) + i}}</td><td>{{name(g.representanteId)}}</td><td>{{g.codigoGestor}}</td><td>{{g.activo ? 'Activa' : 'Inactiva'}}</td></tr>}@empty {<tr><td colspan="4" class="empty-table">No hay resultados para los filtros seleccionados.</td></tr>}</tbody></table></app-portal-table>}
-      @case ('grupos') {<h2>Grupos</h2><app-portal-table [pagination]="tablas['grupos']" [total]="gruposFiltrados.length" label="grupos"><table class="portal-data-table"><thead><tr><th scope="col">#</th><th>Grupo</th><th>Padre</th><th>Estado</th><th>Consulta global</th></tr></thead><tbody>@for (g of tablas['grupos'].rows(gruposFiltrados); track g.grupoId; let i = $index) {<tr><td>{{tablas['grupos'].start(gruposFiltrados.length) + i}}</td><td>{{g.nombre}}</td><td>{{groupName(g.grupoPadreId)}}</td><td>{{g.activo ? 'Activo' : 'Inactivo'}}</td><td>{{g.puedeConsultarTodosClientes ? 'Sí' : 'No'}}</td></tr>}@empty {<tr><td colspan="5" class="empty-table">No hay resultados para los filtros seleccionados.</td></tr>}</tbody></table></app-portal-table>}
-      @case ('miembros') {<h2>Integrantes</h2><app-portal-table [pagination]="tablas['miembros']" [total]="miembrosFiltrados.length" label="integrantes"><table class="portal-data-table"><thead><tr><th scope="col">#</th><th>Grupo</th><th>Persona</th><th>Subgrupos</th><th>Membresía</th></tr></thead><tbody>@for (m of tablas['miembros'].rows(miembrosFiltrados); track m.grupoId + ':' + m.representanteId; let i = $index) {<tr><td>{{tablas['miembros'].start(miembrosFiltrados.length) + i}}</td><td>{{groupName(m.grupoId)}}</td><td>{{name(m.representanteId)}}</td><td>{{m.incluyeDescendientes ? 'Incluidos' : 'Solo su grupo'}}</td><td>{{m.activo ? 'Activa' : 'Inactiva'}}</td></tr>}@empty {<tr><td colspan="5" class="empty-table">No hay resultados para los filtros seleccionados.</td></tr>}</tbody></table></app-portal-table>}
-      @case ('reglas') {<h2>Reglas de responsables</h2><app-portal-table [pagination]="tablas['reglas']" [total]="reglasFiltradas.length" label="reglas"><table class="portal-data-table"><thead><tr><th scope="col">#</th><th>ID</th><th>Titular</th><th>Renta</th><th>Acción</th><th>Resolución</th><th>Responsables</th><th>Estado</th></tr></thead><tbody>@for (r of tablas['reglas'].rows(reglasFiltradas); track r.reglaId; let i = $index) {<tr><td>{{tablas['reglas'].start(reglasFiltradas.length) + i}}</td><td>{{r.reglaId}}</td><td>{{name(r.titularRepresentanteId)}}</td><td>{{r.tipoRenta}}</td><td>{{r.accion === 'ENVIO_ORDEN' ? 'Envío de orden' : 'Ejecución'}}</td><td>{{r.modoResolucion === 'TITULAR' ? 'El mismo titular' : 'Lista'}}</td><td><app-responsible-list [names]="r.modoResolucion === 'TITULAR' ? [name(r.titularRepresentanteId)] : options(r.reglaId)" /></td><td>{{r.activo ? 'Vigente' : 'Histórica / inactiva'}}</td></tr>}@empty {<tr><td colspan="8" class="empty-table">No hay resultados para los filtros seleccionados.</td></tr>}</tbody></table></app-portal-table>}
-      @case ('perfiles') {<h2>Perfiles descriptivos</h2><app-portal-table [pagination]="tablas['perfiles']" [total]="perfilesFiltrados.length" label="perfiles"><table class="portal-data-table"><thead><tr><th scope="col">#</th><th>Representante</th><th>Renta</th><th>Asesor</th><th>Operador</th></tr></thead><tbody>@for (p of tablas['perfiles'].rows(perfilesFiltrados); track p.representanteId + ':' + p.tipoRenta; let i = $index) {<tr><td>{{tablas['perfiles'].start(perfilesFiltrados.length) + i}}</td><td>{{name(p.representanteId)}}</td><td>{{p.tipoRenta}}</td><td>{{p.esAsesor ? 'Sí' : 'No'}}</td><td>{{p.esOperador ? 'Sí' : 'No'}}</td></tr>}@empty {<tr><td colspan="5" class="empty-table">No hay resultados para los filtros seleccionados.</td></tr>}</tbody></table></app-portal-table>}
-      @case ('ausencias') {<h2>Ausencias</h2><app-portal-table [pagination]="tablas['ausencias']" [total]="ausenciasFiltradas.length" label="ausencias"><table class="portal-data-table"><thead><tr><th scope="col">#</th><th>Representante</th><th>Motivo</th><th>Detalle</th><th>Inicio</th><th>Fin</th><th>Estado</th></tr></thead><tbody>@for (a of tablas['ausencias'].rows(ausenciasFiltradas); track a.ausenciaId; let i = $index) {<tr><td>{{tablas['ausencias'].start(ausenciasFiltradas.length) + i}}</td><td>{{name(a.representanteId)}}</td><td>{{motive(a.motivoAusenciaId)}}</td><td>{{a.detalle || '—'}}</td><td>{{utc(a.desdeUtc) | date:'dd/MM/yyyy HH:mm':'-0500'}}</td><td>{{utc(a.hastaUtc) | date:'dd/MM/yyyy HH:mm':'-0500'}}</td><td>{{estadoNombre(estadoAusencia(a))}}</td></tr>}@empty {<tr><td colspan="7" class="empty-table">No hay resultados para los filtros seleccionados.</td></tr>}</tbody></table></app-portal-table>}
-      @case ('auditoría') {<h2>Últimos cambios</h2><app-portal-table [pagination]="tablas['auditoría']" [total]="auditoriaFiltrada.length" label="auditoría"><table class="portal-data-table"><thead><tr><th scope="col">#</th><th>Fecha</th><th>Actor</th><th>Entidad</th><th>Referencia</th></tr></thead><tbody>@for (a of tablas['auditoría'].rows(auditoriaFiltrada); track a.auditoriaId; let i = $index) {<tr><td>{{tablas['auditoría'].start(auditoriaFiltrada.length) + i}}</td><td>{{utc(a.fechaUtc) | date:'dd/MM/yyyy HH:mm':'-0500'}}</td><td>{{name(a.actorRepresentanteId)}}</td><td>{{a.entidad}}</td><td>{{a.clave}}</td></tr>}@empty {<tr><td colspan="5" class="empty-table">No hay resultados para los filtros seleccionados.</td></tr>}</tbody></table></app-portal-table>}
+      @case ('gestores') {<app-portal-table [pagination]="tablas['gestores']" [total]="gestoresFiltrados.length" label="asignaciones de gestores"><table class="portal-data-table"><thead><tr><th scope="col">#</th><th>Representante</th><th>Gestor</th><th>Estado</th></tr></thead><tbody>@for (g of tablas['gestores'].rows(gestoresFiltrados); track g.representanteId + ':' + g.codigoGestor; let i = $index) {<tr><td>{{tablas['gestores'].start(gestoresFiltrados.length) + i}}</td><td>{{name(g.representanteId)}}</td><td>{{g.codigoGestor}}</td><td>{{g.activo ? 'Activa' : 'Inactiva'}}</td></tr>}@empty {<tr><td colspan="4" class="empty-table">No hay resultados para los filtros seleccionados.</td></tr>}</tbody></table></app-portal-table>}
+      @case ('grupos') {<app-portal-table [pagination]="tablas['grupos']" [total]="gruposFiltrados.length" label="grupos"><table class="portal-data-table"><thead><tr><th scope="col">#</th><th>Grupo</th><th>Padre</th><th>Estado</th><th>Consulta global</th></tr></thead><tbody>@for (g of tablas['grupos'].rows(gruposFiltrados); track g.grupoId; let i = $index) {<tr><td>{{tablas['grupos'].start(gruposFiltrados.length) + i}}</td><td>{{g.nombre}}</td><td>{{groupName(g.grupoPadreId)}}</td><td>{{g.activo ? 'Activo' : 'Inactivo'}}</td><td>{{g.puedeConsultarTodosClientes ? 'Sí' : 'No'}}</td></tr>}@empty {<tr><td colspan="5" class="empty-table">No hay resultados para los filtros seleccionados.</td></tr>}</tbody></table></app-portal-table>}
+      @case ('miembros') {<app-portal-table [pagination]="tablas['miembros']" [total]="miembrosFiltrados.length" label="integrantes"><table class="portal-data-table"><thead><tr><th scope="col">#</th><th>Grupo</th><th>Persona</th><th>Subgrupos</th><th>Membresía</th></tr></thead><tbody>@for (m of tablas['miembros'].rows(miembrosFiltrados); track m.grupoId + ':' + m.representanteId; let i = $index) {<tr><td>{{tablas['miembros'].start(miembrosFiltrados.length) + i}}</td><td>{{groupName(m.grupoId)}}</td><td>{{name(m.representanteId)}}</td><td>{{m.incluyeDescendientes ? 'Incluidos' : 'Solo su grupo'}}</td><td>{{m.activo ? 'Activa' : 'Inactiva'}}</td></tr>}@empty {<tr><td colspan="5" class="empty-table">No hay resultados para los filtros seleccionados.</td></tr>}</tbody></table></app-portal-table>}
+      @case ('reglas') {<app-portal-table [pagination]="tablas['reglas']" [total]="reglasFiltradas.length" label="reglas"><table class="portal-data-table"><thead><tr><th scope="col">#</th><th>ID</th><th>Titular</th><th>Renta</th><th>Acción</th><th>Resolución</th><th>Responsables</th><th>Estado</th></tr></thead><tbody>@for (r of tablas['reglas'].rows(reglasFiltradas); track r.reglaId; let i = $index) {<tr><td>{{tablas['reglas'].start(reglasFiltradas.length) + i}}</td><td>{{r.reglaId}}</td><td>{{name(r.titularRepresentanteId)}}</td><td>{{r.tipoRenta}}</td><td>{{r.accion === 'ENVIO_ORDEN' ? 'Envío de orden' : 'Ejecución'}}</td><td>{{r.modoResolucion === 'TITULAR' ? 'El mismo titular' : 'Lista'}}</td><td><app-responsible-list [names]="r.modoResolucion === 'TITULAR' ? [name(r.titularRepresentanteId)] : options(r.reglaId)" /></td><td>{{r.activo ? 'Vigente' : 'Histórica / inactiva'}}</td></tr>}@empty {<tr><td colspan="8" class="empty-table">No hay resultados para los filtros seleccionados.</td></tr>}</tbody></table></app-portal-table>}
+      @case ('perfiles') {<app-portal-table [pagination]="tablas['perfiles']" [total]="perfilesFiltrados.length" label="perfiles"><table class="portal-data-table"><thead><tr><th scope="col">#</th><th>Representante</th><th>Renta</th><th>Asesor</th><th>Operador</th></tr></thead><tbody>@for (p of tablas['perfiles'].rows(perfilesFiltrados); track p.representanteId + ':' + p.tipoRenta; let i = $index) {<tr><td>{{tablas['perfiles'].start(perfilesFiltrados.length) + i}}</td><td>{{name(p.representanteId)}}</td><td>{{p.tipoRenta}}</td><td>{{p.esAsesor ? 'Sí' : 'No'}}</td><td>{{p.esOperador ? 'Sí' : 'No'}}</td></tr>}@empty {<tr><td colspan="5" class="empty-table">No hay resultados para los filtros seleccionados.</td></tr>}</tbody></table></app-portal-table>}
+      @case ('ausencias') {<app-portal-table [pagination]="tablas['ausencias']" [total]="ausenciasFiltradas.length" label="ausencias"><table class="portal-data-table"><thead><tr><th scope="col">#</th><th>Representante</th><th>Motivo</th><th>Detalle</th><th>Inicio</th><th>Fin</th><th>Estado</th></tr></thead><tbody>@for (a of tablas['ausencias'].rows(ausenciasFiltradas); track a.ausenciaId; let i = $index) {<tr><td>{{tablas['ausencias'].start(ausenciasFiltradas.length) + i}}</td><td>{{name(a.representanteId)}}</td><td>{{motive(a.motivoAusenciaId)}}</td><td>{{a.detalle || '—'}}</td><td>{{utc(a.desdeUtc) | date:'dd/MM/yyyy HH:mm':'-0500'}}</td><td>{{utc(a.hastaUtc) | date:'dd/MM/yyyy HH:mm':'-0500'}}</td><td>{{estadoNombre(estadoAusencia(a))}}</td></tr>}@empty {<tr><td colspan="7" class="empty-table">No hay resultados para los filtros seleccionados.</td></tr>}</tbody></table></app-portal-table>}
+      @case ('auditoría') {<app-portal-table [pagination]="tablas['auditoría']" [total]="auditoriaFiltrada.length" label="auditoría"><table class="portal-data-table"><thead><tr><th scope="col">#</th><th>Fecha</th><th>Actor</th><th>Entidad</th><th>Referencia</th></tr></thead><tbody>@for (a of tablas['auditoría'].rows(auditoriaFiltrada); track a.auditoriaId; let i = $index) {<tr><td>{{tablas['auditoría'].start(auditoriaFiltrada.length) + i}}</td><td>{{utc(a.fechaUtc) | date:'dd/MM/yyyy HH:mm':'-0500'}}</td><td>{{name(a.actorRepresentanteId)}}</td><td>{{a.entidad}}</td><td>{{a.clave}}</td></tr>}@empty {<tr><td colspan="5" class="empty-table">No hay resultados para los filtros seleccionados.</td></tr>}</tbody></table></app-portal-table>}
     }
     </section>
   }

@@ -87,6 +87,76 @@ describe('OrderFormComponent market hours', () => {
     expect(fixture.nativeElement.textContent).toContain('14/09/2026');
   });
 
+  it('envía el presupuesto de compra a mercado en la moneda del ticker y conserva la orden por títulos', async () => {
+    const form = fixture.componentInstance;
+    const emit = vi.spyOn(form.orderSubmitted, 'emit');
+    const page = fixture.nativeElement as HTMLElement;
+    form.valores = [
+      { cosabval: 1, mnemo: 'ABC', comon: '02', estado: '0' },
+      { cosabval: 2, mnemo: 'LOCAL', comon: '01', estado: '0' },
+    ];
+    form.instrumento = 'abc';
+    form.validateInstrument();
+    page.querySelectorAll<HTMLInputElement>('.quantity-mode input')[1].click();
+    form.esAMercado = true;
+    form.updateOrderType();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const monto = page.querySelector<HTMLInputElement>('input[name="montoManual"]')!;
+    expect(monto.disabled).toBe(false);
+    expect(monto.value).toBe('');
+    const etiqueta = monto.closest('mat-form-field')?.querySelector('.mdc-floating-label--float-above');
+    expect(etiqueta?.textContent?.trim()).toBe('Monto máximo');
+    expect(monto.closest('mat-form-field')?.textContent).toContain('USD');
+    expect(page.querySelector('input[name="cantidad"]')).toBeNull();
+    for (const [typed, formatted] of [
+      ['15.', '15.'], ['15.65', '15.65'], ['1762.645', '1,762.645'],
+    ]) {
+      monto.value = typed;
+      monto.dispatchEvent(new InputEvent('input', { bubbles: true }));
+      expect(monto.value).toBe(formatted);
+    }
+    fixture.detectChanges();
+    expect(page.querySelector('.amount-error')?.textContent).toContain('hasta dos decimales');
+    form.submit();
+    expect(emit).not.toHaveBeenCalled();
+
+    monto.value = '4000,25';
+    monto.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertFromPaste', data: monto.value }));
+    expect(monto.value).toBe('1,762.645');
+
+    monto.value = '4000.25';
+    monto.setSelectionRange(2, 2);
+    monto.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    fixture.detectChanges();
+    expect(monto.value).toBe('4,000.25');
+    expect(monto.selectionStart).toBe(3);
+    expect(page.querySelector('.amount-currency')?.textContent?.trim()).toBe('USD');
+    expect(page.querySelector('.order-summary')?.textContent).toContain('Monto máximo');
+    page.querySelector<HTMLButtonElement>('.submit-button')!.click();
+    expect(emit).toHaveBeenLastCalledWith(expect.objectContaining({
+      cantidad: 0, monto: 4000.25, moneda: 'Dólares', instrumento: 'ABC', tipoOrden: 'Mercado', precio: null,
+    }));
+
+    form.selectInstrument('LOCAL');
+    fixture.detectChanges();
+    expect(form.montoManual).toBeNull();
+    expect(monto.value).toBe('');
+    expect(page.querySelector('.amount-currency')?.textContent?.trim()).toBe('PEN');
+    form.montoManual = 0.001;
+    form.submit();
+    expect(emit).toHaveBeenCalledTimes(1);
+    form.montoManual = 4000;
+    form.submit();
+    expect(emit).toHaveBeenLastCalledWith(expect.objectContaining({ monto: 4000, moneda: 'Soles' }));
+
+    page.querySelectorAll<HTMLInputElement>('.quantity-mode input')[0].click();
+    form.cantidad = 5000;
+    form.submit();
+    expect(emit).toHaveBeenLastCalledWith(expect.objectContaining({ cantidad: 5000, monto: null, precio: null }));
+  });
+
   it('rejects an expired custom date and waits when the server schedule is unavailable', () => {
     const form = fill();
     const emit = vi.spyOn(form.orderSubmitted, 'emit');

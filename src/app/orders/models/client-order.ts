@@ -13,6 +13,8 @@ export interface ClientOrder {
   instrument: string;
   side: 'Compra' | 'Venta';
   proposedQuantity: number;
+  proposedAmount?: number | null;
+  currency?: string | null;
   executedQuantity: number;
   cancelledQuantity: number;
   pendingQuantity: number;
@@ -43,6 +45,8 @@ export interface TrackingItemResponse {
   instrumento: string;
   tipo: string;
   cantidadPropuesta: number;
+  monto?: number | null;
+  moneda?: string | null;
   cantidadEjecutada: number;
   cantidadAnulada: number;
   cantidadPendiente: number;
@@ -74,6 +78,11 @@ export interface MarkOrderEnteredResponse {
 export interface CancelOrderResponse {
   propuestaId: number;
   estado: 'CANCELADO';
+}
+
+export interface TrackingPeriod {
+  desde: string;
+  hasta?: string;
 }
 
 export interface TrackingPageResponse {

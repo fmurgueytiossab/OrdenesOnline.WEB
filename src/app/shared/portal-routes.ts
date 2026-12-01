@@ -12,6 +12,7 @@ export const PORTAL_ROUTES = {
     login: '/Clientes',
     orders: '/Clientes/ordenes',
     tracking: '/Clientes/seguimiento',
+    misClientes: '/Clientes/mis-clientes',
     proposalReview: '/Clientes/propuestas/revision',
     accountPassword: '/Clientes/cuenta/contrasena',
     forgotPassword: '/Clientes/forgot-password',

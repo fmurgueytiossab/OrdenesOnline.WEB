@@ -24,6 +24,7 @@ export class ReglasResponsablesComponent implements OnInit {
   data: ReglasConsulta | null = null;
   busy = false; error = ''; mostrarFormulario = false; reglaActualId = 0;
   readonly tablaTitulares = new TablePagination();
+  readonly tablaResponsables = new TablePagination();
   private readonly combinaciones = [
     { renta: 'RF', accion: 'ENVIO_OPERACION' },
     { renta: 'RF', accion: 'ENVIO_ORDEN' },
@@ -88,25 +89,29 @@ export class ReglasResponsablesComponent implements OnInit {
   alternarTitular(id: number) { this.titularAbierto = this.titularAbierto === id ? null : id; }
   filtrar() { this.tablaTitulares.reset(); }
   get responsablesVisibles() {
-    const search = this.buscarResponsable.trim().toLocaleLowerCase();
-    return (this.data?.representantes ?? []).filter(p => (p.activo || this.form.opciones.includes(p.representanteId)) && `${p.nombre} ${p.correoCorporativo}`.toLocaleLowerCase().includes(search));
+    const normalizar = (texto: string) => texto.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase();
+    const search = normalizar(this.buscarResponsable.trim());
+    return (this.data?.representantes ?? []).filter(p => (p.activo || this.form.opciones.includes(p.representanteId)) && normalizar(`${p.nombre} ${p.correoCorporativo}`).includes(search));
   }
   cerrarEditor() { if (!this.busy) {this.mostrarFormulario = false; this.error = ''; this.reload();} }
   nueva() {
     this.modoEditor = 'crear'; this.reglaEditada = null; this.edicionDesactualizada = false; this.reglaActualId = 0;
     this.form = {titularId: this.titularFiltro, renta: this.rentaFiltro || 'RF', accion: this.accionFiltro || 'ENVIO_OPERACION', modo: 'TITULAR', opciones: [], activo: true};
-    this.mostrarFormulario = true; this.buscarResponsable = ''; this.error = '';
+    this.mostrarFormulario = true; this.buscarResponsable = ''; this.tablaResponsables.reset(); this.error = '';
   }
   editar(r: ReglaAdmin) {
     this.modoEditor = 'editar'; this.reglaEditada = {...r}; this.edicionDesactualizada = false;
     this.form = {titularId: r.titularRepresentanteId, renta: r.tipoRenta, accion: r.accion, modo: r.modoResolucion, opciones: r.opciones.map(x => x.representanteId), activo: r.activo};
-    this.reglaActualId = r.reglaId; this.mostrarFormulario = true; this.buscarResponsable = ''; this.error = '';
+    this.reglaActualId = r.reglaId; this.mostrarFormulario = true; this.buscarResponsable = ''; this.tablaResponsables.reset(); this.error = '';
   }
   seleccionarClave() {
     if (this.esEdicion) return;
-    this.reglaActualId = 0; this.form.modo = 'TITULAR'; this.form.opciones = []; this.form.activo = true; this.buscarResponsable = ''; this.error = '';
+    this.reglaActualId = 0; this.form.modo = 'TITULAR'; this.form.opciones = []; this.form.activo = true; this.buscarResponsable = ''; this.tablaResponsables.reset(); this.error = '';
   }
-  cambiarModo() { if (this.form.modo === 'TITULAR') this.form.opciones = []; }
+  cambiarModo() {
+    this.tablaResponsables.reset();
+    if (this.form.modo === 'TITULAR') this.form.opciones = [];
+  }
   toggle(id: number, checked: boolean) { this.form.opciones = checked ? [...new Set([...this.form.opciones, id])] : this.form.opciones.filter(x => x !== id); }
   guardar() {
     if (!this.data || this.busy) return;

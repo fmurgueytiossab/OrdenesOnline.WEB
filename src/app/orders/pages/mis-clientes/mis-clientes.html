@@ -1,0 +1,165 @@
+<div class="admin-page">
+  <header><h1>Mis clientes</h1></header>
+
+  <section aria-label="Cartera de clientes">
+    <div class="fields search" role="search" aria-label="Buscar clientes">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Buscar por nombre, apellido o código</mat-label>
+        <input matInput name="busqueda" type="search" [ngModel]="busqueda" (ngModelChange)="buscar($event)" maxlength="100">
+      </mat-form-field>
+    </div>
+
+    @if (error()) {
+      <p class="error" role="alert">{{ error() }}</p>
+      <button mat-stroked-button type="button" (click)="cargar()">Reintentar</button>
+    }
+
+    <app-portal-table [pagination]="paginacion" [total]="cargando() || error() ? 0 : resultado().total" label="clientes" (pageChange)="cargar()">
+      <table class="portal-data-table">
+        <thead>
+          <tr>
+            <th scope="col">Nombre o cuenta mancomunada</th>
+            <th scope="col">Apellido paterno</th>
+            <th scope="col">Apellido materno</th>
+            <th scope="col">Correos electrónicos</th>
+            <th scope="col">Celular principal</th>
+            <th scope="col">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (cargando()) {
+            <tr><td colspan="6" class="empty-table" role="status">Cargando clientes…</td></tr>
+          } @else if (!error()) {
+            @for (cliente of resultado().clientes; track cliente.cosabcli) {
+              <tr>
+                @if (cliente.esMancomunado) {
+                  <td colspan="3"><strong>{{ cliente.descripcion || '—' }}</strong><small>{{ cliente.cosabcli }} · Mancomunado</small></td>
+                } @else {
+                  <td><strong>{{ cliente.nombres || '—' }}</strong><small>{{ cliente.cosabcli }}</small></td>
+                  <td>{{ cliente.apellidoPaterno || '—' }}</td>
+                  <td>{{ cliente.apellidoMaterno || '—' }}</td>
+                }
+                <td class="correos">
+                  @if (cliente.correos.length > 1) {
+                    <app-portal-dropdown
+                      [label]="cliente.correos.length + ' correos'"
+                      [accessibleLabel]="'Correos de ' + (nombreCliente(cliente) || cliente.cosabcli)">
+                      <ul class="portal-dropdown-list">
+                        @for (correo of cliente.correos; track correo) { <li>{{ correo }}</li> }
+                      </ul>
+                    </app-portal-dropdown>
+                  } @else if (cliente.correos.length === 1) {
+                    {{ cliente.correos[0] }}
+                  } @else {
+                    <span class="dato-ausente">No registrado</span>
+                  }
+                </td>
+                <td class="celular">
+                  @if (cliente.celular) {
+                    <span>{{ celularVisible(cliente) }}</span>
+                    @if (cliente.celularHistorico) {
+                      <small class="celular-pendiente">Por confirmar</small>
+                    }
+                  } @else {
+                    <span class="dato-ausente">No registrado</span>
+                  }
+                </td>
+                <td>
+                  @if (cliente.puedeEditar) {
+                    <button mat-stroked-button type="button" (click)="editar(cliente)"
+                      [attr.aria-label]="'Editar contacto de ' + (nombreCliente(cliente) || cliente.cosabcli)">Editar contacto</button>
+                  } @else {
+                    <span class="hint">Solo consulta</span>
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="6" class="empty-table">No hay clientes para mostrar.</td></tr>
+            }
+          }
+        </tbody>
+      </table>
+    </app-portal-table>
+  </section>
+
+  @if (editor(); as edit) {
+    <app-portal-modal class="contacto-modal" title="Editar contacto" [busy]="guardando()"
+      formId="contacto-form" confirmLabel="Guardar contacto" [confirmDisabled]="!hayCambios(edit)" (closed)="cerrar()">
+      <p class="identidad"><strong>{{ nombreCliente(edit.cliente) || edit.cliente.cosabcli }}</strong> · {{ edit.cliente.cosabcli }}</p>
+      @if (errorEditor()) { <p class="error" role="alert">{{ errorEditor() }}</p> }
+      <form id="contacto-form" class="contacto-form" (ngSubmit)="guardar(edit)">
+        <div class="editor-correos">
+          <div class="editor-correos-cabecera">
+            <h3>
+              @if (edit.correos.length > 1) {
+                <button type="button" class="alternar-correos" aria-controls="contacto-correos"
+                  [attr.aria-expanded]="edit.abrirCorreos" (click)="edit.abrirCorreos = !edit.abrirCorreos">
+                  Correos electrónicos <span class="conteo-correos">{{ edit.correos.length }}</span>
+                  <span class="flecha-correos" aria-hidden="true"></span>
+                </button>
+              } @else {
+                {{ edit.correos.length === 1 ? 'Correo electrónico' : 'Correos electrónicos' }}
+              }
+            </h3>
+            <button mat-stroked-button type="button" class="agregar-correo" [disabled]="guardando()" (click)="agregarCorreo(edit)">
+              <span aria-hidden="true">+</span> Agregar correo
+            </button>
+          </div>
+          <div class="editor-correos-lista" id="contacto-correos" [hidden]="edit.correos.length > 1 && !edit.abrirCorreos">
+            @for (correo of edit.correos.controls; track correo; let i = $index) {
+              <div class="fila-correo">
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>{{ edit.correos.length === 1 ? 'Dirección de correo' : 'Correo ' + (i + 1) }}</mat-label>
+                  <input #correoInput matInput type="email" [formControl]="correo" maxlength="254" [readonly]="guardando()">
+                  <mat-error>Ingrese un correo válido, por ejemplo nombre@dominio.com.</mat-error>
+                </mat-form-field>
+                <button mat-stroked-button type="button" class="quitar-correo" (click)="edit.correos.removeAt(i)" [disabled]="guardando()"
+                  [attr.aria-label]="'Quitar correo ' + (i + 1)">Quitar</button>
+              </div>
+            } @empty {
+              <p class="dato-ausente">No registrado</p>
+            }
+          </div>
+        </div>
+        <div class="telefono">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>País o territorio</mat-label>
+            <mat-select name="pais" [(ngModel)]="edit.pais" panelClass="tracking-select-panel"
+              [disabled]="guardando() || cargandoPaises() || !paises().length">
+              @for (pais of paises(); track pais.pais) { <mat-option [value]="pais.pais">{{ pais.nombre }} ({{ pais.prefijo }})</mat-option> }
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Número de celular</mat-label>
+            <input matInput name="numero" type="tel" [(ngModel)]="edit.numero" maxlength="40" [readonly]="guardando()">
+          </mat-form-field>
+        </div>
+        @if (errorPaises()) {
+          <p class="error" role="alert">No se pudo cargar el catálogo de prefijos.</p>
+          <button mat-stroked-button type="button" (click)="cargarPaises()">Reintentar catálogo</button>
+        }
+        @if (ofreceNormalizar(edit)) {
+          <div class="normalizar">
+            <div class="resumen-sugerencia">
+              <dl class="numeros-sugeridos">
+                <div><dt>Registrado</dt><dd>{{ edit.cliente.celular }}</dd></div>
+                <div><dt>Sugerido</dt><dd>{{ celularVisible(edit.cliente) }}</dd></div>
+              </dl>
+              @if (edit.cliente.celularHistorico) {
+                <p class="hint">Formato antiguo de Lima. Confirme el número sugerido.</p>
+              }
+            </div>
+            <button mat-stroked-button type="button" (click)="aplicarFormatoSugerido(edit)"
+              [disabled]="guardando() || edit.aplicarFormato">
+              @if (edit.aplicarFormato) { Sugerencia aplicada }
+              @else if (edit.cliente.celularHistorico) { Confirmar número sugerido }
+              @else { Aplicar formato internacional }
+            </button>
+          </div>
+        } @else if (edit.cliente.celular && !edit.cliente.paisCelular) {
+          <p class="hint">Seleccione el país o territorio y revise el número registrado.</p>
+        }
+      </form>
+    </app-portal-modal>
+  }
+</div>

@@ -85,6 +85,7 @@ export const routes: Routes = [
     data: { portal: 'clientes' },
     children: [
       { path: 'ordenes', component: ClientOrdersComponent },
+      { path: 'mis-clientes', loadComponent: () => import('./orders/pages/mis-clientes/mis-clientes').then(m => m.MisClientesComponent) },
       { path: 'ausencias', component: MiDisponibilidadComponent },
       { path: 'grupos', component: GruposRepresentantesComponent, canActivate: [representantesAdminGuard] },
       { path: 'gestion-representantes', component: GestionRepresentantesComponent, canActivate: [representantesAdminGuard] },

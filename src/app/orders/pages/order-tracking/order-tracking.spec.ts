@@ -52,7 +52,8 @@ describe('OrderTrackingComponent', () => {
   it('shows the creator waiting for Miguel, allows only the assigned executor and identifies who entered it', async () => {
     const { orders, tracking } = createState();
     orders.set([
-      {...orders()[0], id: 1, status: 'FIRMADO', operationResponsible: 'Miguel', canMarkEntered: false},
+      {...orders()[0], id: 1, status: 'FIRMADO', operationResponsible: 'Miguel', canMarkEntered: false,
+        proposedQuantity: 0, pendingQuantity: 0, proposedAmount: 4000.25, currency: 'USD', price: null},
       {...orders()[0], id: 2, status: 'FIRMADO', operationResponsible: 'Miguel', canMarkEntered: true},
       {...orders()[0], id: 3, status: 'INGRESADO', operationResponsible: 'Miguel', canMarkEntered: false,
         creatorName: 'Fernando', orderResponsible: 'Lorena',
@@ -66,6 +67,9 @@ describe('OrderTrackingComponent', () => {
     const fixture=TestBed.createComponent(OrderTrackingComponent);fixture.detectChanges();
     const rows=[...fixture.nativeElement.querySelectorAll('tbody tr')] as HTMLElement[];
     const waiting=rows.find(row=>row.textContent?.includes('Esperando ingreso por Miguel'))!;
+    const amount = waiting.querySelector('[data-label="Cantidad / monto"]');
+    expect(amount?.textContent).toContain('4,000.25 USD');
+    expect(amount?.textContent).toContain('Monto máximo');
     expect(waiting.querySelector('.order-actions-dropdown .portal-dropdown-trigger')).toBeNull();
     expect(waiting.querySelector('[data-label="Estado"] .status-detail')?.textContent)
       .toContain('Esperando ingreso por Miguel');
@@ -86,6 +90,12 @@ describe('OrderTrackingComponent', () => {
     expect(detail.querySelector('time')?.textContent).toContain('16/11/2026, 12:20');
     expect(detail.textContent).toContain('Cantidad propuesta');
     expect(detail.textContent).not.toMatch(/Cantidad (ejecutada|anulada|pendiente)/);
+    fixture.componentInstance.closeDialog();
+    waiting.querySelector('button')!.click();
+    await fixture.whenStable();
+    const budgetDetail = fixture.nativeElement.querySelector('[role="dialog"]');
+    expect(budgetDetail.textContent).toContain('Monto máximo');
+    expect(budgetDetail.textContent).toContain('4,000.25 USD');
     fixture.destroy();
   });
 
@@ -132,7 +142,7 @@ describe('OrderTrackingComponent', () => {
     expect(page.querySelector('[aria-label="Acciones de la orden #3"]')).toBeNull();
     fixture.componentInstance.requestCancellation(orders().find(order => order.id === 3)!);
     fixture.detectChanges();
-    expect(page.querySelector('.confirm-cancellation')).toBeNull();
+    expect(page.querySelector('app-portal-modal .portal-modal-confirm.danger')).toBeNull();
     fixture.componentInstance.loading = true;
     fixture.changeDetectorRef.markForCheck();
     fixture.detectChanges();
@@ -152,7 +162,7 @@ describe('OrderTrackingComponent', () => {
     fixture.changeDetectorRef.markForCheck();
     fixture.detectChanges();
     expect(tracking.cancelOrder).not.toHaveBeenCalled();
-    page.querySelector<HTMLButtonElement>('.confirm-cancellation')!.click();
+    page.querySelector<HTMLButtonElement>('app-portal-modal .portal-modal-confirm.danger')!.click();
     fixture.detectChanges();
     expect(tracking.cancelOrder).toHaveBeenCalledExactlyOnceWith(2);
     const canceledRow = page.querySelector('[data-status="CANCELADO"]')!.closest('tr')!;
@@ -192,6 +202,46 @@ describe('OrderTrackingComponent', () => {
     expect(query).not.toHaveProperty('from');
     expect(query).not.toHaveProperty('to');
     expect(query.status).toBeNull();
+  });
+
+  it('restores a range, replaces pending requests when applying a date, and clears back to today', () => {
+    const { component, navigate, loadOrders } = create({ desde: '2026-10-08', hasta: '2026-10-09', page: '2' });
+    expect(component.periodMode).toBe('range');
+    expect(component.resultsTitle).toBe('Tus órdenes del 08/10/2026 al 09/10/2026');
+    expect(component.currentPage).toBe(2);
+    const pending = new Subject<ClientOrder[]>();
+    loadOrders.mockReturnValueOnce(pending);
+    component.refreshOrders();
+    expect(loadOrders).toHaveBeenLastCalledWith({ desde: '2026-10-08', hasta: '2026-10-09' });
+    expect(pending.observed).toBe(true);
+
+    component.periodMode = 'date';
+    component.dateFrom = new Date(2026, 9, 10);
+    component.applyFilters();
+    expect(pending.observed).toBe(false);
+    expect(component.currentPage).toBe(1);
+    expect(component.resultsTitle).toBe('Tus órdenes del 10/10/2026');
+    expect(loadOrders).toHaveBeenLastCalledWith({ desde: '2026-10-10' });
+    expect(navigate.mock.lastCall?.[1].queryParams).toMatchObject({ desde: '2026-10-10', hasta: null, page: null });
+
+    component.clearFilters();
+    expect(component.resultsTitle).toBe('Tus órdenes de hoy');
+    expect(loadOrders).toHaveBeenLastCalledWith(undefined);
+    expect(navigate.mock.lastCall?.[1].queryParams).toMatchObject({ desde: null, hasta: null });
+  });
+
+  it('keeps the applied period when the requested range is incomplete or inverted', () => {
+    const { component, navigate, loadOrders } = create();
+    component.periodMode = 'range';
+    component.dateFrom = new Date(2026, 9, 9);
+    component.applyFilters();
+    expect(component.periodError).toBe('Selecciona las fechas Desde y Hasta.');
+    component.dateTo = new Date(2026, 9, 8);
+    component.applyFilters();
+    expect(component.periodError).toBe('La fecha Hasta debe ser igual o posterior a Desde.');
+    expect(component.resultsTitle).toBe('Tus órdenes de hoy');
+    expect(loadOrders).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('finds a proposal by its DATAWEB id without an external operation number', () => {

@@ -1,0 +1,48 @@
+:host { display: block; min-width: 0; }
+
+.portal-filters-panel {
+  padding: 1.1rem 1.25rem;
+  background: #fff;
+  border: 1px solid #eaecf0;
+  border-radius: 1rem;
+  box-shadow: 0 .35rem 1.25rem #1018280b;
+}
+.portal-filters-heading { margin-bottom: .85rem; }
+.portal-filters-heading h2 { margin: 0; color: #172033; font-size: 1.05rem; }
+.portal-filters-heading p { margin: .25rem 0 0; color: #667085; font-size: .84rem; line-height: 1.5; }
+
+.portal-filters-layout { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: flex-end; gap: .75rem; }
+.portal-filters-fields {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 1 0 min(100%, var(--portal-filters-field-width, 38rem));
+  min-width: 0;
+  align-items: start;
+  gap: .75rem;
+}
+
+.filter-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .6rem; }
+.filter-action-divider { width: 1px; height: 1.5rem; background: #d0d5dd; }
+.filter-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .375rem;
+  min-height: 2.75rem;
+  padding: .5rem .9rem;
+  border: 1px solid transparent;
+  border-radius: .6rem;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.filter-actions button:focus-visible { outline: 2px solid #84adff; outline-offset: 2px; }
+.filter-actions .search-button { background: #1f5eff; color: #fff; box-shadow: 0 .35rem .8rem #1f5eff2e; }
+.filter-actions .search-button:hover { background: #1747c9; }
+.search-button svg { width: 1rem; height: 1rem; }
+.filter-actions .clear-button { color: #1747c9; background: #eef4ff; border-color: #c7d7fe; }
+.filter-actions .clear-button:hover { background: #dce7ff; }
+
+@media (max-width: 600px) {
+  .portal-filters-panel { padding: .9rem; }
+}

@@ -40,6 +40,14 @@ describe('Portal entry routes', () => {
     expect(TestBed.inject(Router).url).toBe('/Clientes');
     expect(login.portal).toBe('clientes');
   });
+  it('protects Mis clientes and exposes it only in the client portal', async () => {
+    const representatives = routes.find(r => r.path === 'Representantes' && r.children);
+    expect(representatives?.children?.some(r => r.path === 'mis-clientes')).toBe(false);
+    const harness = await RouterTestingHarness.create();
+    const login = await harness.navigateByUrl('/Clientes/mis-clientes', LoginComponent);
+    expect(TestBed.inject(Router).url).toBe('/Clientes');
+    expect(login.portal).toBe('clientes');
+  });
   it('replaces both register pages with redirects to the absence summary', () => {
     const parents = routes.filter(r => r.children);
     for (const parent of parents) {

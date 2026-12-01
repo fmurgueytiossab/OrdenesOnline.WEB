@@ -36,7 +36,8 @@ export class AdministracionRepresentantesService {
     return this.http.post<AdministracionRepresentantes>(url, { ...datos, revision });
   }
 
-  darDeBaja(id: number, revision: string) {
-    return this.http.post<AdministracionRepresentantes>(`${this.url}/${id}/baja`, { revision });
+  cambiarEstado(id: number, revision: string, activo: boolean) {
+    const accion = activo ? 'reactivar' : 'baja';
+    return this.http.post<AdministracionRepresentantes>(`${this.url}/${id}/${accion}`, { revision });
   }
 }

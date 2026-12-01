@@ -4,7 +4,7 @@
       <div>
         <span class="eyebrow">Portal de clientes</span>
         <h1 id="tracking-title">Seguimiento de órdenes</h1>
-        <p>Consulta las propuestas de hoy y su detalle por política.</p>
+        <p class="tracking-intro">Consulta las órdenes de hoy o busca por fecha de registro.</p>
       </div>
       <button class="secondary-button" type="button" [disabled]="loading || updatingOrderId !== null" (click)="refreshOrders()">
         {{ loading ? 'Actualizando…' : 'Actualizar' }}
@@ -41,22 +41,54 @@
     </div>
 
     <form class="filters" (ngSubmit)="applyFilters()">
-      <div class="filter-heading">
-        <div>
-          <h2>Filtrar órdenes</h2>
-          <p>Combina uno o más campos para encontrar una operación.</p>
+      <app-portal-filters title="Filtrar órdenes" description="Combina uno o más campos para encontrar una operación."
+        [searchable]="true" (cleared)="clearFilters()" [class.today-period]="periodMode === 'today'">
+        <div class="tracking-period-fields" [class.custom-period]="periodMode !== 'today'">
+          <div class="portal-filter-field period-filter">
+            <span class="portal-filter-label" id="period-filter-label">Período</span>
+            <mat-form-field appearance="outline" class="portal-filter-control" subscriptSizing="dynamic">
+              <mat-select name="periodMode" [(ngModel)]="periodMode" (selectionChange)="periodError = ''"
+                aria-labelledby="period-filter-label" panelClass="tracking-select-panel">
+                <mat-option value="today">Hoy</mat-option>
+                <mat-option value="date">Una fecha</mat-option>
+                <mat-option value="range">Rango de fechas</mat-option>
+              </mat-select>
+            </mat-form-field>
+          </div>
+          @if (periodMode !== 'today') {
+            <div class="portal-filter-field period-filter">
+              <label class="portal-filter-label" for="tracking-date-from">{{ periodMode === 'range' ? 'Desde' : 'Fecha' }}</label>
+              <mat-form-field appearance="outline" class="portal-filter-control" subscriptSizing="dynamic">
+                <input matInput id="tracking-date-from" name="dateFrom" [matDatepicker]="fromPicker"
+                  [(ngModel)]="dateFrom" (ngModelChange)="periodError = ''" [min]="minimumDate" [max]="maximumDate"
+                  (click)="fromPicker.open()" readonly>
+                <mat-datepicker-toggle matIconSuffix [for]="fromPicker" />
+                <mat-datepicker #fromPicker />
+              </mat-form-field>
+            </div>
+          }
+          @if (periodMode === 'range') {
+            <div class="portal-filter-field period-filter">
+              <label class="portal-filter-label" for="tracking-date-to">Hasta</label>
+              <mat-form-field appearance="outline" class="portal-filter-control" subscriptSizing="dynamic">
+                <input matInput id="tracking-date-to" name="dateTo" [matDatepicker]="toPicker"
+                  [(ngModel)]="dateTo" (ngModelChange)="periodError = ''" [min]="dateFrom ?? minimumDate" [max]="maximumDate"
+                  (click)="toPicker.open()" readonly>
+                <mat-datepicker-toggle matIconSuffix [for]="toPicker" />
+                <mat-datepicker #toPicker />
+              </mat-form-field>
+            </div>
+          }
+          @if (periodError) { <p class="tracking-period-error" role="alert">{{ periodError }}</p> }
         </div>
-      </div>
-
-      <div class="filter-grid">
-        <label class="plain-filter">
-          <span>Número de orden</span>
-          <input name="orderNumber" inputmode="numeric" [(ngModel)]="orderNumber" placeholder="Ej. 1654" />
+        <label class="portal-filter-field">
+          <span class="portal-filter-label">Número de orden</span>
+          <input class="portal-filter-input" name="orderNumber" inputmode="numeric" [(ngModel)]="orderNumber" placeholder="Ej. 1654" />
         </label>
 
-        <div class="filter-control">
-          <label id="status-filter-label">Estado</label>
-          <mat-form-field appearance="outline" class="material-filter-field" subscriptSizing="dynamic">
+        <div class="portal-filter-field status-filter">
+          <span class="portal-filter-label" id="status-filter-label">Estado</span>
+          <mat-form-field appearance="outline" class="portal-filter-control" subscriptSizing="dynamic">
             <mat-select
               name="status"
               [(ngModel)]="selectedStatus"
@@ -70,47 +102,39 @@
           </mat-form-field>
         </div>
 
-        <label class="plain-filter">
-          <span>Instrumento</span>
-          <input name="instrument" [(ngModel)]="instrument" placeholder="Ej. AAPL" />
+        <label class="portal-filter-field">
+          <span class="portal-filter-label">Instrumento</span>
+          <input class="portal-filter-input" name="instrument" [(ngModel)]="instrument" placeholder="Ej. AAPL" />
         </label>
 
-        <div class="filter-control">
-          <label id="side-filter-label">Tipo de operación</label>
-          <mat-form-field appearance="outline" class="material-filter-field" subscriptSizing="dynamic">
+        <div class="portal-filter-field operation-filter">
+          <span class="portal-filter-label" id="side-filter-label">Tipo de operación</span>
+          <mat-form-field appearance="outline" class="portal-filter-control" subscriptSizing="dynamic">
             <mat-select
               name="side"
               [(ngModel)]="selectedSide"
               aria-labelledby="side-filter-label"
               panelClass="tracking-select-panel">
-              <mat-option value="ALL">Compra y venta</mat-option>
+              <mat-option value="ALL">Todos</mat-option>
               <mat-option value="Compra">Compra</mat-option>
               <mat-option value="Venta">Venta</mat-option>
             </mat-select>
           </mat-form-field>
         </div>
 
-        <div class="filter-actions">
-          <button class="search-button" type="submit">
-            <span aria-hidden="true">⌕</span>
-            Buscar
-          </button>
-          <span class="filter-action-divider" aria-hidden="true"></span>
-          <button class="secondary-button clear-button" type="button" (click)="clearFilters()">Limpiar filtros</button>
-        </div>
-      </div>
+      </app-portal-filters>
     </form>
 
     <section class="results" aria-labelledby="results-title">
       <div class="results-heading">
         <div>
-          <h2 id="results-title">Tus órdenes de hoy</h2>
+          <h2 id="results-title">{{ resultsTitle }}</h2>
           <p>{{ filteredOrders.length }} {{ filteredOrders.length === 1 ? 'resultado' : 'resultados' }}</p>
         </div>
         @if (lastUpdatedAt) {
           <span class="updated-label">
             <span aria-hidden="true">●</span>
-            Actualizado {{ lastUpdatedAt | date: 'dd/MM/yyyy, HH:mm' }}
+            Actualizado {{ lastUpdatedAt | date: 'dd/MM/yyyy, HH:mm' : '-0500' }}
           </span>
         }
       </div>
@@ -131,7 +155,7 @@
                 <th scope="col">Canal</th>
                 <th scope="col">Instrumento</th>
                 <th scope="col">Operación</th>
-                <th scope="col" class="numeric">Cantidad</th>
+                <th scope="col" class="numeric">Cantidad / monto</th>
                 <th scope="col" class="numeric">Precio</th>
                 <th scope="col">Estado</th>
                 <th scope="col">Acción</th>
@@ -157,7 +181,14 @@
                     <span class="side-indicator" [class.sell]="order.side === 'Venta'" aria-hidden="true"></span>
                     {{ order.side }}
                   </td>
-                  <td data-label="Cantidad" class="numeric">{{ order.proposedQuantity | number: '1.0-3' }}</td>
+                  <td data-label="Cantidad / monto" class="numeric">
+                    @if (order.proposedAmount != null) {
+                      <strong>{{ order.proposedAmount | number: '1.2-2' }} {{ order.currency }}</strong>
+                      <small class="budget-note">{{ order.side === 'Compra' ? 'Monto máximo' : 'Monto' }}</small>
+                    } @else {
+                      {{ order.proposedQuantity | number: '1.0-3' }}
+                    }
+                  </td>
                   <td data-label="Precio" class="numeric">{{ formatPrice(order.price) }}</td>
                   <td data-label="Estado">
                     <div class="order-status">
@@ -209,7 +240,7 @@
         <div class="empty-state">
           <div aria-hidden="true">⌕</div>
           <h3>No encontramos órdenes</h3>
-          <p>Prueba cambiando el canal o limpiando los filtros seleccionados.</p>
+          <p>Prueba con otro período o cambia los filtros.</p>
           <button type="button" class="secondary-button" (click)="clearFilters()">Limpiar filtros</button>
         </div>
       }
@@ -218,7 +249,8 @@
 </main>
 
 @if (selectedOrder; as order) {
-  <app-portal-modal [title]="'Detalle de la orden #' + order.id" (closed)="closeDialog()">
+  <app-portal-modal [title]="'Detalle de la orden #' + order.id" cancelLabel="" confirmLabel="Cerrar"
+    (confirmed)="closeDialog()" (closed)="closeDialog()">
     <div class="detail-summary">
       <div class="detail-instrument">
         <div>
@@ -228,7 +260,11 @@
         <p>{{ order.side }} · {{ formatChannel(order.channel) }}</p>
       </div>
       <dl class="detail-metrics">
-        <div><dt>Cantidad propuesta</dt><dd>{{ order.proposedQuantity | number: '1.0-3' }}</dd></div>
+        @if (order.proposedAmount != null) {
+          <div><dt>{{ order.side === 'Compra' ? 'Monto máximo' : 'Monto de la orden' }}</dt><dd>{{ order.proposedAmount | number: '1.2-2' }} {{ order.currency || '· Moneda sin definir en el catálogo' }}</dd></div>
+        } @else {
+          <div><dt>Cantidad propuesta</dt><dd>{{ order.proposedQuantity | number: '1.0-3' }}</dd></div>
+        }
         <div><dt>Precio</dt><dd>{{ formatPrice(order.price) }}</dd></div>
       </dl>
     </div>
@@ -269,25 +305,16 @@
         </dl>
       </section>
     </div>
-
-    <div class="dialog-actions">
-      <button type="button" class="secondary-button" (click)="closeDialog()">Cerrar</button>
-    </div>
   </app-portal-modal>
 }
 
 @if (orderToCancel; as order) {
-  <app-portal-modal title="Cancelar orden" [compact]="true" [busy]="updatingOrderId === order.id"
-    (closed)="orderToCancel = null">
-    <p>¿Quieres cancelar la orden #{{ order.id }} de {{ order.instrument }}?</p>
+  <app-portal-modal title="Cancelar orden" [compact]="true" [busy]="updatingOrderId !== null" cancelLabel="Volver" [danger]="true"
+    [confirmDisabled]="loading" [confirmLabel]="updatingOrderId === order.id ? 'Cancelando…' : 'Confirmar cancelación'"
+    (confirmed)="confirmCancellation()" (closed)="orderToCancel = null">
+    <p class="modal-message">¿Quieres cancelar la orden #{{ order.id }} de {{ order.instrument }}?</p>
     @if (order.status === 'INGRESADO') {
-      <p>El ingreso original se conserva. La ejecución en el mercado se gestiona por separado.</p>
+      <p class="modal-message">El ingreso original se conserva. La ejecución en el mercado se gestiona por separado.</p>
     }
-    <div class="dialog-actions">
-      <button type="button" class="secondary-button" [disabled]="updatingOrderId !== null"
-        (click)="orderToCancel = null">Volver</button>
-      <button type="button" class="cancel-order-button confirm-cancellation" [disabled]="loading || updatingOrderId !== null"
-        (click)="confirmCancellation()">{{ updatingOrderId === order.id ? 'Cancelando…' : 'Confirmar cancelación' }}</button>
-    </div>
   </app-portal-modal>
 }

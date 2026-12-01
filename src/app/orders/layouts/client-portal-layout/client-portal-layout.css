@@ -21,6 +21,7 @@
   z-index: 10;
   top: 0;
   height: 100vh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
   padding: 1.35rem 1rem 1rem;
@@ -38,7 +39,7 @@
   text-decoration: none;
 }
 
-.brand { padding: 0.25rem 0.5rem 1.7rem; }
+.brand { flex: none; padding: 0.25rem 0.5rem 1.7rem; }
 
 .brand-mark {
   width: 2.45rem;
@@ -61,6 +62,11 @@
 .brand small { margin-top: 0.12rem; color: var(--nav-muted); font-size: 0.72rem; }
 
 .main-navigation {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
@@ -118,8 +124,11 @@
   stroke-width: 1.8;
 }
 
+.main-navigation > * { flex-shrink: 0; }
+
 .account-section {
-  margin-top: auto;
+  flex: none;
+  margin-top: 0.75rem;
   padding-top: 1rem;
   border-top: 1px solid #eaecf0;
 }
@@ -225,6 +234,13 @@
   }
 
   .portal-content { min-height: calc(100vh - 4rem); }
+}
+
+@media (max-height: 30rem) {
+  .sidebar { padding-top: 0.75rem; padding-bottom: 0.5rem; }
+  .brand { padding-bottom: 0.75rem; }
+  .account-section { margin-top: 0.5rem; padding-top: 0.5rem; }
+  .client-summary { margin-bottom: 0.25rem; padding-block: 0.3rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {

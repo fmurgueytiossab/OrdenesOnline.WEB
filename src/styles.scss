@@ -63,8 +63,10 @@
   font-size: .85rem;
   line-height: 1.4;
   overflow-wrap: anywhere;
+  transition: background-color .15s ease, color .15s ease;
 }
 
+.portal-dropdown-list li:hover { background: #eef4ff; color: #1849a9; }
 .portal-dropdown-list li + li { border-top: 1px solid #eef2f6; }
 
 .portal-dropdown-number {
@@ -281,4 +283,49 @@ mat-select[aria-expanded="true"] .mat-mdc-select-arrow::after {
   color: #1747c9;
   background: #eef4ff !important;
   font-weight: 700;
+}
+
+app-portal-modal .modal-message { margin: 0; color: #475467; line-height: 1.55; }
+app-portal-modal .modal-message + .modal-message { margin-top: .55rem; }
+
+// Common control sizing for projected filters and search inputs inside dialogs.
+.portal-filter-field {
+  display: grid;
+  flex: 1 1 min(100%, 8.5rem);
+  gap: .35rem;
+  min-width: 0;
+}
+.portal-filter-label {
+  color: #344054;
+  font-size: .8rem;
+  font-weight: 700;
+}
+.portal-filter-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: .55rem .75rem;
+  border: 1px solid #d0d5dd;
+  border-radius: .6rem;
+  background: #fff;
+  color: #101828;
+  font: inherit;
+}
+.portal-filter-input::placeholder { color: #667085; opacity: 1; }
+.portal-filter-input:focus {
+  border-color: #1f5eff;
+  outline: 2px solid #1f5eff26;
+}
+.portal-filter-field .portal-filter-control {
+  width: 100%;
+  min-width: 0;
+  --mat-form-field-container-height: 2.75rem;
+  --mat-form-field-container-vertical-padding: .6rem;
+  --mat-form-field-outlined-outline-color: #d0d5dd;
+  --mat-form-field-outlined-container-shape: .6rem;
+}
+.portal-filter-control .mat-mdc-icon-button {
+  --mat-icon-button-state-layer-size: 2.5rem;
+  padding: .5rem;
 }

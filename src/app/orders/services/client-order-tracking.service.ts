@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, signal } from '@angular/core';
-import { EMPTY, Observable, expand, map, reduce, tap } from 'rxjs';
+import { EMPTY, Observable, defer, expand, map, reduce, tap } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 import {
@@ -11,6 +11,7 @@ import {
   MarkOrderEnteredResponse,
   TrackingItemResponse,
   TrackingPageResponse,
+  TrackingPeriod,
 } from '../models/client-order';
 
 const TRACKING_PAGE_SIZE = 100;
@@ -18,6 +19,7 @@ const TRACKING_PAGE_SIZE = 100;
 @Injectable({ providedIn: 'root' })
 export class ClientOrderTrackingService {
   private readonly apiUrl = environment.apiUrl;
+  private periodKey = '';
   private readonly orderState = signal<ClientOrder[]>([]);
   private readonly lastUpdatedState = signal<string | null>(null);
 
@@ -26,31 +28,39 @@ export class ClientOrderTrackingService {
 
   constructor(private readonly http: HttpClient) {}
 
-  loadOrders(): Observable<ClientOrder[]> {
-    return this.getTrackingPage(1).pipe(
-      expand((response) => {
-        const loadedCount = response.page * response.pageSize;
-        return loadedCount < response.totalCount
-          ? this.getTrackingPage(response.page + 1)
-          : EMPTY;
-      }),
-      map((response) => ({
-        orders: response.items.map((item) => this.mapOrder(item)),
-        lastUpdatedAt: response.lastUpdatedAt,
-      })),
-      reduce(
-        (result, page) => ({
-          orders: [...result.orders, ...page.orders],
-          lastUpdatedAt: page.lastUpdatedAt,
+  loadOrders(period?: TrackingPeriod): Observable<ClientOrder[]> {
+    return defer(() => {
+      const key = period ? [period.desde, period.hasta].join('/') : '';
+      if (key !== this.periodKey) {
+        this.periodKey = key;
+        this.orderState.set([]);
+        this.lastUpdatedState.set(null);
+      }
+      return this.getTrackingPage(1, period).pipe(
+        expand((response) => {
+          const loadedCount = response.page * response.pageSize;
+          return loadedCount < response.totalCount
+            ? this.getTrackingPage(response.page + 1, period)
+            : EMPTY;
         }),
-        { orders: [] as ClientOrder[], lastUpdatedAt: null as string | null },
-      ),
-      tap((result) => {
-        this.orderState.set(result.orders);
-        this.lastUpdatedState.set(result.lastUpdatedAt);
-      }),
-      map((result) => result.orders),
-    );
+        map((response) => ({
+          orders: response.items.map((item) => this.mapOrder(item)),
+          lastUpdatedAt: response.lastUpdatedAt,
+        })),
+        reduce(
+          (result, page) => ({
+            orders: [...result.orders, ...page.orders],
+            lastUpdatedAt: page.lastUpdatedAt,
+          }),
+          { orders: [] as ClientOrder[], lastUpdatedAt: null as string | null },
+        ),
+        tap((result) => {
+          this.orderState.set(result.orders);
+          this.lastUpdatedState.set(result.lastUpdatedAt);
+        }),
+        map((result) => result.orders),
+      );
+    });
   }
 
   getById(id: string): ClientOrder | undefined {
@@ -80,10 +90,12 @@ export class ClientOrderTrackingService {
     }));
   }
 
-  private getTrackingPage(page: number): Observable<TrackingPageResponse> {
-    const params = new HttpParams()
+  private getTrackingPage(page: number, period?: TrackingPeriod): Observable<TrackingPageResponse> {
+    let params = new HttpParams()
       .set('page', page.toString())
       .set('pageSize', TRACKING_PAGE_SIZE.toString());
+    if (period) params = params.set('desde', period.desde);
+    if (period?.hasta) params = params.set('hasta', period.hasta);
 
     return this.http.get<TrackingPageResponse>(
       `${this.apiUrl}/PropuestaCliente/seguimiento`,
@@ -107,6 +119,8 @@ export class ClientOrderTrackingService {
       instrument: item.instrumento.trim(),
       side: normalizedSide === 'V' || normalizedSide === 'VENTA' ? 'Venta' : 'Compra',
       proposedQuantity: item.cantidadPropuesta,
+      proposedAmount: item.monto,
+      currency: item.moneda,
       executedQuantity: item.cantidadEjecutada,
       cancelledQuantity: item.cantidadAnulada,
       pendingQuantity: item.cantidadPendiente,

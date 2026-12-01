@@ -16,6 +16,7 @@
           <mat-label>Selecciona una operación</mat-label>
           <mat-select
             [(ngModel)]="tipo"
+            (selectionChange)="montoManual = null"
             [disabled]="submitting || controlsDisabled"
             panelClass="order-select-panel">
             <mat-select-trigger>
@@ -110,7 +111,7 @@
       <span class="section-number" aria-hidden="true">2</span>
       <div>
         <h3 id="details-section-title">Detalles de la orden</h3>
-        <p>Ingresa el instrumento, la cantidad y las condiciones de precio.</p>
+        <p>Selecciona el instrumento y define las condiciones de la orden.</p>
       </div>
     </header>
 
@@ -141,7 +142,7 @@
           </mat-form-field>
 
           <mat-form-field appearance="outline" class="form-field currency-field">
-            <mat-label>Moneda</mat-label>
+            <mat-label>Moneda del instrumento</mat-label>
             <input matInput [value]="descripcionMoneda" readonly [disabled]="submitting || controlsDisabled" placeholder="Automática">
             <mat-hint>Se completa al elegir el instrumento</mat-hint>
           </mat-form-field>
@@ -151,21 +152,42 @@
       <div class="detail-group execution-group">
         <div class="detail-group-heading">
           <h4>Condiciones de ejecución</h4>
-          <p>Indica la cantidad y cómo debe determinarse el precio.</p>
+          <p>Elige cómo definir el tamaño de la orden y su precio.</p>
         </div>
 
+        <mat-radio-group class="quantity-mode" aria-label="Definir la orden por cantidad o por monto"
+          [(ngModel)]="modoCantidad" [disabled]="submitting || controlsDisabled">
+          <mat-radio-button value="cantidad">Por cantidad</mat-radio-button>
+          <mat-radio-button value="monto">Por monto</mat-radio-button>
+        </mat-radio-group>
+
         <div class="field-grid conditions-grid">
-          <mat-form-field appearance="outline" class="form-field">
-            <mat-label>Cantidad</mat-label>
-            <input
-              matInput
-              type="number"
-              min="0"
-              [(ngModel)]="cantidad"
-              (ngModelChange)="montoManual = null"
-              [disabled]="submitting || controlsDisabled"
-              placeholder="0">
-          </mat-form-field>
+          @if (porMonto) {
+            <mat-form-field appearance="outline" floatLabel="always" class="form-field">
+              <mat-label>{{ tipo === 'Compra' ? 'Monto máximo' : 'Monto de venta' }}</mat-label>
+              <div class="amount-entry">
+                <div class="amount-value">
+                  <span aria-hidden="true">{{ textoMontoManual || '0.00' }}</span>
+                  <input #amountInput matInput name="montoManual" type="text" inputmode="decimal" size="1"
+                    [value]="textoMontoManual" (input)="editarMontoManual(amountInput, $event)"
+                    [aria-describedby]="monedaTicker ? 'order-amount-currency' : ''"
+                    [disabled]="submitting || controlsDisabled || !monedaTicker" placeholder="0.00">
+                </div>
+                @if (monedaTicker) { <span id="order-amount-currency" class="amount-currency">{{ monedaTicker }}</span> }
+              </div>
+              @if (monedaTicker && montoManual !== null && !montoManualValido) {
+                <mat-hint class="amount-error" aria-live="polite">Ingresa un monto positivo con hasta dos decimales.</mat-hint>
+              } @else if (!monedaTicker || tipo === 'Compra') {
+                <mat-hint>{{ monedaTicker ? 'La suma de las compras debe respetar este tope.' : 'Selecciona un ticker con moneda definida.' }}</mat-hint>
+              }
+            </mat-form-field>
+          } @else {
+            <mat-form-field appearance="outline" class="form-field">
+              <mat-label>Cantidad de títulos</mat-label>
+              <input matInput name="cantidad" type="number" inputmode="numeric" step="1" min="1"
+                [(ngModel)]="cantidad" [disabled]="submitting || controlsDisabled" placeholder="0">
+            </mat-form-field>
+          }
 
           <mat-form-field appearance="outline" class="form-field">
             <mat-label>Precio límite</mat-label>
@@ -257,19 +279,6 @@
         </mat-form-field>
       }
 
-      <mat-form-field appearance="outline" class="form-field amount-field">
-        <mat-label>Monto</mat-label>
-        <input
-          matInput
-          type="number"
-          min="0"
-          [value]="monto ?? ''"
-          (input)="updateAmount($event)"
-          [readonly]="cantidad !== 0"
-          [disabled]="submitting || controlsDisabled || (esAMercado && cantidad !== 0)"
-          placeholder="0.00">
-        <mat-hint>{{ cantidad === 0 ? 'Ingresa el monto de la operación' : 'Calculado automáticamente' }}</mat-hint>
-      </mat-form-field>
     </div>
 
     <ng-content select="[proposal-responsibles]" />
@@ -277,10 +286,10 @@
     <div class="order-summary" aria-live="polite">
       <div class="summary-icon" aria-hidden="true">∑</div>
       <div class="summary-amount">
-        <span>Monto estimado</span>
+        <span>{{ porMonto ? (tipo === 'Compra' ? 'Monto máximo' : 'Monto de venta') : 'Monto estimado' }}</span>
         <strong>
-          @if (monto !== null) {
-            {{ monto | number: '1.2-2' }} <small>{{ descripcionMoneda || 'Moneda por definir' }}</small>
+          @if (monto !== null && (!porMonto || montoManualValido)) {
+            {{ monto | number: '1.2-2' }} <small>{{ (porMonto ? monedaTicker : descripcionMoneda) || 'Moneda por definir' }}</small>
           } @else {
             Por calcular
           }

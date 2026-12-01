@@ -29,7 +29,7 @@ describe('Reglas de responsables', () => {
     const edit = [...fixture.nativeElement.querySelectorAll('button')].find((b: HTMLElement) => b.textContent?.trim() === 'Editar regla') as HTMLButtonElement;
     edit.click(); fixture.detectChanges();
     const modal = fixture.nativeElement.querySelector('[role="dialog"]') as HTMLElement;
-    expect(modal).not.toBeNull(); expect(modal.querySelectorAll('mat-select').length).toBe(1); expect(modal.querySelector('.rule-context')?.textContent).toContain('Titular'); expect(modal.querySelector('.rule-key-fields')).toBeNull(); expect(modal.querySelector('select')).toBeNull(); fixture.destroy();
+    expect(modal).not.toBeNull(); expect(modal.querySelector('.responsibility-mode mat-select')).not.toBeNull(); expect(modal.querySelector('.rule-context')?.textContent).toContain('Titular'); expect(modal.querySelector('.rule-key-fields')).toBeNull(); expect(modal.querySelector('select')).toBeNull(); fixture.destroy();
   });
   it('uses the shared table and expands one holder into the four RF and RV combinations', () => {
     const fixture = TestBed.createComponent(ReglasResponsablesComponent);
@@ -99,7 +99,50 @@ describe('Reglas de responsables', () => {
     fixture.detectChanges();
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
     const c = fixture.componentInstance; c.editar(config.reglas[1]); fixture.changeDetectorRef.markForCheck(); fixture.detectChanges();
-    const buttons = [...fixture.nativeElement.querySelectorAll('.rule-editor-actions button')].map((b: HTMLElement) => b.textContent?.trim()); expect(buttons).toEqual(['Cancelar edición', 'Guardar cambios']); fixture.destroy();
+    const buttons = [...fixture.nativeElement.querySelectorAll('.portal-modal-actions button')].map((b: HTMLElement) => b.textContent?.trim()); expect(buttons).toEqual(['Cancelar edición', 'Guardar cambios']); fixture.destroy();
+  });
+
+  it('preserves the selection when paging or searching and saves from the shared footer', async () => {
+    const candidates = Array.from({length: 6}, (_, index) => ({
+      ...ana, representanteId: 10 + index, nombre: 'Candidato ' + index,
+      correoCorporativo: 'candidato' + index + '@example.test',
+    }));
+    const maria = {...ana, representanteId: 20, nombre: 'María López', correoCorporativo: 'ml@example.test'};
+    api.consultar.mockReturnValue(of({...config, representantes: [...config.representantes, ...candidates, maria]}));
+    const fixture = TestBed.createComponent(ReglasResponsablesComponent);
+    fixture.detectChanges();
+    abrirTitular(fixture);
+    const page = fixture.nativeElement as HTMLElement;
+    page.querySelector<HTMLButtonElement>('.rule-breakdown tr > td:last-child > button')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const dialog = page.querySelector<HTMLElement>('[role="dialog"]')!;
+    expect(dialog.querySelectorAll('.responsables-table tbody tr')).toHaveLength(5);
+    expect(dialog.textContent).toContain('Ausencia vigente');
+    dialog.querySelector<HTMLButtonElement>('.portal-table-pagination nav button:last-child')!.click();
+    fixture.detectChanges();
+    dialog.querySelector<HTMLInputElement>('[aria-label="Seleccionar a María López"]')!.click();
+    fixture.detectChanges();
+    expect(dialog.textContent).toContain('3 seleccionados');
+
+    const search = dialog.querySelector<HTMLInputElement>('input[name="buscarResponsable"]')!;
+    search.value = 'maria lopez';
+    search.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.tablaResponsables.page).toBe(1);
+    expect(dialog.querySelectorAll('.responsables-table tbody tr')).toHaveLength(1);
+    expect(dialog.querySelector<HTMLInputElement>('[aria-label="Seleccionar a María López"]')!.checked).toBe(true);
+    search.value = 'ana@seminariosab.com.pe';
+    search.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(dialog.querySelector('.responsables-table tbody')?.textContent).toContain('Ana');
+
+    const save = dialog.querySelector<HTMLButtonElement>('.portal-modal-confirm')!;
+    expect(save.form?.id).toBe('regla-responsables-form');
+    save.click();
+    expect(api.guardar).toHaveBeenCalledWith(2, 'RF', 'ENVIO_OPERACION', expect.objectContaining({opciones: [3, 4, 20]}));
+    fixture.destroy();
   });
 
   it('clears every filter including history and resets pagination', () => {

@@ -2,13 +2,39 @@
   <header><div><span class="eyebrow">Administración</span><h1>Grupos de representantes</h1><p>Crea grupos, organiza sus subgrupos y consulta quiénes pertenecen a cada uno.</p></div><div class="actions"><button mat-flat-button type="button" class="primary" (click)="nuevo()" [disabled]="busy">Nuevo grupo</button></div></header>
   @if (error && !mostrarFormulario && !mostrarMiembro) {<p class="error" role="alert">{{error}}</p>}
   @if (data; as d) {
-    @if (mostrarFormulario) {<app-portal-modal [title]="grupo.id ? 'Editar grupo' : 'Crear grupo'" [busy]="busy" (closed)="cerrarGrupo()">@if (error) {<p class="error" role="alert">{{error}}</p>}<form #groupForm="ngForm" (ngSubmit)="guardarGrupo()"><div class="fields">
-        <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Nombre</mat-label><input matInput name="nombre" [(ngModel)]="grupo.nombre" maxlength="100" required [disabled]="busy"></mat-form-field>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Grupo padre</mat-label><mat-select name="padre" [(ngModel)]="grupo.grupoPadreId" [disabled]="busy" panelClass="tracking-select-panel"><mat-option [value]="null">Sin grupo padre</mat-option>@for (p of padresDisponibles; track p.grupoId) {<mat-option [value]="p.grupoId">{{path(p.grupoId)}}{{p.activo ? '' : ' (inactivo)'}}</mat-option>}</mat-select></mat-form-field>
-      </div><div class="checks"><mat-checkbox   name="activo" [(ngModel)]="grupo.activo" [disabled]="busy">Grupo activo</mat-checkbox><mat-checkbox   name="global" [(ngModel)]="grupo.puedeConsultarTodosClientes" [disabled]="busy">Consulta global de clientes</mat-checkbox></div>
-        <p class="hint">La consulta global permite a sus integrantes directos ver todos los clientes activos. No amplía por sí sola las carteras para operar.</p>
-        <div class="actions"><button mat-flat-button class="primary" type="submit" [disabled]="busy || !groupForm.valid || !grupo.nombre.trim()">Guardar grupo</button><button mat-stroked-button type="button" (click)="cerrarGrupo()" [disabled]="busy">Cancelar edición</button></div>
-      </form></app-portal-modal>}
+    @if (mostrarFormulario) {
+      <app-portal-modal class="group-editor-modal" [title]="grupo.id ? 'Editar grupo' : 'Crear grupo'" [busy]="busy"
+        formId="grupo-form" confirmLabel="Guardar grupo" [confirmDisabled]="!grupo.nombre.trim()" (closed)="cerrarGrupo()">
+        @if (error) { <p class="error" role="alert">{{error}}</p> }
+        <form id="grupo-form" class="group-editor" (ngSubmit)="guardarGrupo()">
+          <div class="group-fields">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Nombre</mat-label>
+              <input matInput name="nombre" [(ngModel)]="grupo.nombre" maxlength="100" required [disabled]="busy">
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Grupo padre</mat-label>
+              <mat-select name="padre" [(ngModel)]="grupo.grupoPadreId" [disabled]="busy" panelClass="tracking-select-panel">
+                <mat-option [value]="null">Sin grupo padre</mat-option>
+                @for (p of padresDisponibles; track p.grupoId) {
+                  <mat-option [value]="p.grupoId">{{path(p.grupoId)}}{{p.activo ? '' : ' (inactivo)'}}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+          </div>
+          <div class="editor-options">
+            <mat-checkbox name="activo" [(ngModel)]="grupo.activo" [disabled]="busy">Grupo activo</mat-checkbox>
+            <div>
+              <mat-checkbox name="global" [(ngModel)]="grupo.puedeConsultarTodosClientes" [disabled]="busy"
+                aria-describedby="grupo-consulta-ayuda">Consulta global de clientes</mat-checkbox>
+              <p class="hint option-help" id="grupo-consulta-ayuda">
+                Permite a los integrantes directos consultar todos los clientes activos. Las carteras para operar se configuran por separado.
+              </p>
+            </div>
+          </div>
+        </form>
+      </app-portal-modal>
+    }
     <div class="columns">
       <section><h2>Grupos <span class="count">{{d.grupos.length}}</span></h2><div class="fields compact"><mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Buscar grupo</mat-label><input matInput name="buscarGrupo" [(ngModel)]="busqueda" placeholder="Nombre o grupo padre"></mat-form-field><mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Estado</mat-label><mat-select name="estado" [(ngModel)]="estado" panelClass="tracking-select-panel"><mat-option value="">Todos</mat-option><mat-option value="true">Activos</mat-option><mat-option value="false">Inactivos</mat-option></mat-select></mat-form-field></div>
         @if (!gruposVisibles.length) {<p class="empty">No hay grupos para mostrar.</p>} @else {<div class="group-list">@for (g of gruposVisibles; track g.grupoId) {
@@ -29,11 +55,53 @@
             </tbody></table>
           </app-portal-table>
           <div class="actions member-add-actions"><button mat-flat-button class="primary" type="button" (click)="abrirMiembro()" [disabled]="busy">Añadir integrante</button></div>
-          @if (mostrarMiembro) {<app-portal-modal [title]="'Integrante de ' + g.nombre" [busy]="busy" (closed)="cerrarMiembro()">@if (error) {<p class="error" role="alert">{{error}}</p>}<form (ngSubmit)="guardarMiembro()"><mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Representante</mat-label><mat-select name="persona" [(ngModel)]="miembro.representanteId" [disabled]="busy || miembro.editando" panelClass="tracking-select-panel"><mat-option [value]="0" disabled>Seleccionar persona</mat-option>@for (p of d.representantes; track p.representanteId) {<mat-option [value]="p.representanteId" [disabled]="(!p.activo && !miembro.editando) || yaPertenece(p.representanteId)">{{p.nombre}}{{p.activo ? '' : ' (usuario inactivo)'}}</mat-option>}</mat-select></mat-form-field>
-            <div class="checks"><mat-checkbox   name="mActivo" [(ngModel)]="miembro.activo" [disabled]="busy">Membresía activa</mat-checkbox><mat-checkbox   name="descendientes" [(ngModel)]="miembro.incluyeDescendientes" [disabled]="busy">Incluir carteras de subgrupos</mat-checkbox></div>
-            <p class="hint">Este alcance se aplica a esa persona. Los miembros activos de grupos ordinarios comparten las carteras del grupo; incluir subgrupos amplía ese alcance hacia abajo.</p>
-            <div class="actions"><button mat-flat-button type="submit" class="primary" [disabled]="busy || !miembro.representanteId">Guardar membresía</button>@if (miembro.editando) {<button mat-stroked-button type="button" (click)="cerrarMiembro()" [disabled]="busy">Cancelar edición</button>}</div>
-          </form></app-portal-modal>}
+          @if (mostrarMiembro) {
+            <app-portal-modal class="member-editor-modal" [title]="miembro.editando ? 'Editar membresía' : 'Añadir integrante'"
+              [busy]="busy" formId="miembro-form" confirmLabel="Guardar membresía"
+              [confirmDisabled]="!miembro.representanteId" (closed)="cerrarMiembro()">
+              @if (error) { <p class="error" role="alert">{{error}}</p> }
+              <form id="miembro-form" class="group-editor" (ngSubmit)="guardarMiembro()">
+                <dl class="membership-context" [class.with-member]="miembro.editando">
+                  @if (miembro.editando) {
+                    @let integrante = integranteEditado;
+                    <div class="member-identity">
+                      <dt>Representante</dt>
+                      <dd><strong>{{integrante?.nombre || ('Representante #' + miembro.representanteId)}}</strong></dd>
+                      @if (integrante?.correoCorporativo; as correo) { <dd class="hint">{{correo}}</dd> }
+                    </div>
+                  }
+                  <div>
+                    <dt>Grupo</dt>
+                    <dd><strong>{{path(g.grupoId)}}</strong></dd>
+                  </div>
+                </dl>
+                @if (!miembro.editando) {
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>Representante</mat-label>
+                    <mat-select name="persona" [(ngModel)]="miembro.representanteId" [disabled]="busy" panelClass="tracking-select-panel">
+                      <mat-option [value]="0" disabled>Seleccionar persona</mat-option>
+                      @for (p of d.representantes; track p.representanteId) {
+                        <mat-option [value]="p.representanteId" [disabled]="!p.activo || yaPertenece(p.representanteId)">
+                          {{p.nombre}}{{p.activo ? '' : ' (usuario inactivo)'}}
+                        </mat-option>
+                      }
+                    </mat-select>
+                  </mat-form-field>
+                }
+                <fieldset class="editor-options">
+                  <legend>Permisos</legend>
+                  <mat-checkbox name="mActivo" [(ngModel)]="miembro.activo" [disabled]="busy">Membresía activa</mat-checkbox>
+                  <div>
+                    <mat-checkbox name="descendientes" [(ngModel)]="miembro.incluyeDescendientes" [disabled]="busy"
+                      aria-describedby="miembro-alcance-ayuda">Incluir carteras de subgrupos</mat-checkbox>
+                    <p class="hint option-help" id="miembro-alcance-ayuda">
+                      Los integrantes activos de grupos ordinarios comparten las carteras del grupo. Esta opción añade las de sus subgrupos.
+                    </p>
+                  </div>
+                </fieldset>
+              </form>
+            </app-portal-modal>
+          }
         } @else {<p class="empty">Selecciona un grupo o crea el primero para añadir representantes.</p>}
       </section>
     </div>

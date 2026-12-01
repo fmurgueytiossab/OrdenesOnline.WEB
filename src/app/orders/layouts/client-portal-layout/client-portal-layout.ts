@@ -42,6 +42,10 @@ export class ClientPortalLayoutComponent implements OnInit {
     return this.portal === 'clientes' ? PORTAL_ROUTES.clientes.tracking : null;
   }
 
+  get clientsRoute(): string | null {
+    return this.portal === 'clientes' ? PORTAL_ROUTES.clientes.misClientes : null;
+  }
+
   get absenceRoute(): string { return this.portal === 'clientes' ? '/Clientes/ausencias' : '/Representantes/ausencias'; }
 
   get groupsRoute(): string { return this.portal === 'clientes' ? '/Clientes/grupos' : '/Representantes/grupos'; }
