@@ -36,6 +36,7 @@
               <th scope="col">Representante</th>
               <th scope="col">DNI</th>
               <th scope="col">Código de trabajador</th>
+              <th scope="col">Códigos de gestor</th>
               <th scope="col">Estado</th>
               <th scope="col">Acciones</th>
             </tr>
@@ -50,6 +51,23 @@
                 </td>
                 <td>{{ row.dni }}</td>
                 <td>{{ row.codigoTrabajador || '—' }}</td>
+                <td>
+                  @let codigos = row.codigosGestor ?? [];
+                  @if (codigos.length > 1) {
+                    <app-portal-dropdown [label]="codigos.length + ' códigos'"
+                      [accessibleLabel]="codigos.length + ' códigos de gestor de ' + row.nombre">
+                      <ul class="portal-dropdown-list">
+                        @for (codigo of codigos; track codigo) {
+                          <li class="manager-code">{{ codigo }}</li>
+                        }
+                      </ul>
+                    </app-portal-dropdown>
+                  } @else if (codigos.length === 1) {
+                    <span class="manager-code">{{ codigos[0] }}</span>
+                  } @else {
+                    <span class="hint">Sin asignar</span>
+                  }
+                </td>
                 <td><span class="badge" [class.inactive]="!row.activo">{{ row.activo ? 'Activo' : 'Inactivo' }}</span></td>
                 <td>
                   <div class="row-actions">
@@ -65,7 +83,7 @@
                 </td>
               </tr>
             } @empty {
-              <tr><td colspan="5" class="empty-table">No hay representantes para mostrar.</td></tr>
+              <tr><td colspan="6" class="empty-table">No hay representantes para mostrar.</td></tr>
             }
           </tbody>
         </table>
@@ -103,7 +121,33 @@
             <mat-label>Código de trabajador (opcional)</mat-label>
             <input matInput name="codigo" [(ngModel)]="edit.datos.codigoTrabajador" maxlength="4" [readonly]="busy()">
           </mat-form-field>
+          <mat-form-field class="manager-field" appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Códigos de gestor</mat-label>
+            <mat-select name="gestores" [(ngModel)]="edit.datos.codigosGestor" multiple
+              [disabled]="busy() || !catalogoGestores()" panelClass="tracking-select-panel">
+              <mat-select-trigger>
+                @if (edit.datos.codigosGestor.length === 1) {
+                  <span class="manager-code">{{ edit.datos.codigosGestor[0] }}</span>
+                } @else {
+                  {{ edit.datos.codigosGestor.length }} códigos seleccionados
+                }
+              </mat-select-trigger>
+              @for (gestor of opcionesGestor(); track gestor.codigo) {
+                <mat-option [value]="gestor.codigo">
+                  <span class="manager-option">
+                    <strong class="manager-code">{{ gestor.codigo }}</strong>
+                    @if (gestor.nombre) { <span class="manager-name">{{ gestor.nombre }}</span> }
+                  </span>
+                </mat-option>
+              }
+            </mat-select>
+            @if (cargandoGestores()) { <mat-hint>Cargando gestores…</mat-hint> }
+          </mat-form-field>
         </div>
+        @if (errorGestores()) {
+          <p class="hint" role="status">No se pudo cargar el catálogo de gestores.</p>
+          <button mat-stroked-button type="button" (click)="cargarGestores()" [disabled]="busy()">Reintentar catálogo</button>
+        }
         @if (edit.id === null) {
           <p class="hint">El representante podrá configurar su contraseña desde «¿Olvidó su contraseña?» en la pantalla de acceso.</p>
         }

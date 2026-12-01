@@ -13,6 +13,11 @@
   gap: .8rem;
 }
 
+.manager-field { grid-column: 1 / -1; }
+.manager-code { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.manager-option { display: flex; align-items: baseline; gap: .65rem; }
+.manager-name { min-width: 0; overflow-wrap: anywhere; }
+
 @media (max-width: 575px) {
   .identity-fields {
     grid-template-columns: 1fr;

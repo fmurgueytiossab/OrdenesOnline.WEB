@@ -7,6 +7,7 @@ export interface RepresentanteAdministrado extends Persona {
   dni: string;
   codigoTrabajador: string | null;
   esAdmin: boolean;
+  codigosGestor?: string[];
 }
 
 export interface AdministracionRepresentantes {
@@ -20,6 +21,7 @@ export interface DatosRepresentante {
   correoCorporativo: string;
   dni: string;
   codigoTrabajador: string | null;
+  codigosGestor?: string[];
 }
 
 @Injectable({ providedIn: 'root' })

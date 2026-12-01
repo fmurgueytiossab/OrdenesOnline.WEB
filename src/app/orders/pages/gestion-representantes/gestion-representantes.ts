@@ -8,6 +8,8 @@ import {
   DatosRepresentante,
   RepresentanteAdministrado,
 } from '../../../services/administracion-representantes.service';
+import { RepresentantesConfiguracionService } from '../../../services/representantes-configuracion.service';
+import { PortalDropdownComponent } from '../../../shared/portal-dropdown';
 import { PortalFeedbackService } from '../../../shared/portal-feedback.service';
 import { PortalModalComponent } from '../../../shared/portal-modal';
 import { PortalTableComponent, TablePagination } from '../../../shared/portal-table';
@@ -15,12 +17,13 @@ import { REPRESENTANTES_UI } from '../../../shared/representantes-ui';
 
 @Component({
   selector: 'app-gestion-representantes',
-  imports: [...REPRESENTANTES_UI, PortalModalComponent, PortalTableComponent],
+  imports: [...REPRESENTANTES_UI, PortalDropdownComponent, PortalModalComponent, PortalTableComponent],
   templateUrl: './gestion-representantes.html',
   styleUrl: './gestion-representantes.css',
 })
 export class GestionRepresentantesComponent implements OnInit {
   private readonly service = inject(AdministracionRepresentantesService);
+  private readonly configuracion = inject(RepresentantesConfiguracionService);
   private readonly feedback = inject(PortalFeedbackService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -30,7 +33,20 @@ export class GestionRepresentantesComponent implements OnInit {
   readonly search = signal('');
   readonly status = signal<'todos' | 'activos' | 'inactivos'>('todos');
   readonly pagination = new TablePagination();
-  readonly editor = signal<{ id: number | null; datos: DatosRepresentante } | null>(null);
+  readonly editor = signal<{ id: number | null; datos: DatosRepresentante & { codigosGestor: string[] } } | null>(null);
+  readonly catalogoGestores = signal<{ codigo: string; nombre: string }[] | null>(null);
+  readonly cargandoGestores = signal(false);
+  readonly errorGestores = signal(false);
+
+  readonly opcionesGestor = computed(() => {
+    const opciones = new Map((this.catalogoGestores() ?? []).map(g => [g.codigo.toUpperCase(), g]));
+    const asignados = this.data()?.representantes.find(row => row.representanteId === this.editor()?.id)?.codigosGestor ?? [];
+    for (const codigo of asignados) {
+      const key = codigo.toUpperCase();
+      opciones.set(key, { codigo, nombre: opciones.get(key)?.nombre ?? '' });
+    }
+    return [...opciones.values()].sort((a, b) => a.codigo.localeCompare(b.codigo));
+  });
   readonly cambioEstado = signal<RepresentanteAdministrado | null>(null);
 
   readonly filtered = computed(() => {
@@ -38,7 +54,7 @@ export class GestionRepresentantesComponent implements OnInit {
     const status = this.status();
     return (this.data()?.representantes ?? []).filter((row) =>
       (status === 'todos' || row.activo === (status === 'activos')) &&
-      [row.nombre, row.correoCorporativo, row.dni, row.codigoTrabajador].some(
+      [row.nombre, row.correoCorporativo, row.dni, row.codigoTrabajador, ...(row.codigosGestor ?? [])].some(
         (value) => value?.toLocaleLowerCase().includes(query),
       ),
     );
@@ -49,6 +65,7 @@ export class GestionRepresentantesComponent implements OnInit {
   }
 
   cargar() {
+    this.catalogoGestores.set(null);
     this.run(this.service.listar(), 'No se pudo cargar la lista de representantes.');
   }
 
@@ -61,7 +78,20 @@ export class GestionRepresentantesComponent implements OnInit {
         correoCorporativo: row?.correoCorporativo ?? '',
         dni: row?.dni ?? '',
         codigoTrabajador: row?.codigoTrabajador ?? '',
+        codigosGestor: [...(row?.codigosGestor ?? [])],
       },
+    });
+    this.cargarGestores();
+  }
+
+  cargarGestores() {
+    if (this.catalogoGestores() || this.cargandoGestores()) return;
+    this.cargandoGestores.set(true);
+    this.errorGestores.set(false);
+    this.configuracion.catalogo().pipe(takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.cargandoGestores.set(false))).subscribe({
+      next: catalogo => this.catalogoGestores.set(catalogo),
+      error: () => this.errorGestores.set(true),
     });
   }
 
@@ -86,6 +116,7 @@ export class GestionRepresentantesComponent implements OnInit {
       correoCorporativo: editor.datos.correoCorporativo.trim(),
       dni: editor.datos.dni.trim(),
       codigoTrabajador: editor.datos.codigoTrabajador?.trim() || null,
+      ...(this.catalogoGestores() ? { codigosGestor: editor.datos.codigosGestor } : {}),
     };
     const message = editor.id === null
       ? 'Representante creado. Puede configurar su contraseña desde «¿Olvidó su contraseña?».'
