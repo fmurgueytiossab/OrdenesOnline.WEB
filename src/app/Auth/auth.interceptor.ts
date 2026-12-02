@@ -1,10 +1,16 @@
-import { HttpInterceptorFn } from '@angular/common/http';
+import { HttpContextToken, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, throwError } from 'rxjs';
 import { PORTAL_ROUTES } from '../shared/portal-routes';
 
+export const ANONYMOUS_REQUEST = new HttpContextToken(() => false);
+
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
+  if (req.context.get(ANONYMOUS_REQUEST)) {
+    return next(req);
+  }
+
   const token = localStorage.getItem('token');
   const router = inject(Router);
 

@@ -2,9 +2,11 @@ import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
+import type { HttpErrorResponse } from '@angular/common/http';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
+import { EmailService } from '../services/EmailService';
 import { RepresentanteService } from '../services/RepresentanteService';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { jwtDecode } from 'jwt-decode';
@@ -35,6 +37,7 @@ export class ChangePasswordComponent implements OnInit {
 
   token = '';
   tokenInvalido = false;
+  errorValidacion = '';
 
   correo = '';
   password = '';
@@ -54,7 +57,8 @@ export class ChangePasswordComponent implements OnInit {
     private route: ActivatedRoute,
     private router: Router,
     private cdr: ChangeDetectorRef,
-    private snackBar: MatSnackBar
+    private snackBar: MatSnackBar,
+    private emailService: EmailService
   ) {}
 
   get passwordMismatch(): boolean {
@@ -80,15 +84,21 @@ export class ChangePasswordComponent implements OnInit {
   ngOnInit(): void {
     this.portal = normalizePortal(this.route.snapshot.data['portal']);
     const tokenUrl = this.route.snapshot.queryParamMap.get('token');
-    const tokenLocal = localStorage.getItem('token');
 
-    if (tokenUrl) {
+    if (tokenUrl !== null) {
       this.fromEmail = true;
       this.token = tokenUrl;
-    } else if (tokenLocal) {
-      this.fromEmail = false;
-      this.token = tokenLocal;
-    } else {
+      if (tokenUrl.trim()) {
+        this.validarEnlace();
+      } else {
+        this.tokenInvalido = true;
+        this.loading = false;
+      }
+      return;
+    }
+
+    this.token = localStorage.getItem('token') ?? '';
+    if (!this.token) {
       this.tokenInvalido = true;
       this.loading = false;
       return;
@@ -110,6 +120,29 @@ export class ChangePasswordComponent implements OnInit {
       this.tokenInvalido = true;
       this.loading = false;
     }
+  }
+
+  validarEnlace(): void {
+    this.loading = true;
+    this.errorValidacion = '';
+    this.emailService.validatePasswordToken(this.token)
+      .pipe(finalize(() => {
+        this.loading = false;
+        this.cdr.markForCheck();
+      }))
+      .subscribe({
+        next: ({ email }) => {
+          this.correo = email;
+        },
+        error: (error: HttpErrorResponse) => {
+          if (error.status === 400) {
+            this.tokenInvalido = true;
+            return;
+          }
+
+          this.errorValidacion = 'No se pudo verificar el enlace. Intenta nuevamente en unos minutos.';
+        }
+      });
   }
 
   cambiarPassword(): void {

@@ -1,6 +1,8 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
+import { MatSelectHarness } from '@angular/material/select/testing';
 import { environment } from '../../../../environments/environment';
 import { ContactoCliente, PaginaMisClientes } from '../../../services/mis-clientes.service';
 import { PortalFeedbackService } from '../../../shared/portal-feedback.service';
@@ -211,6 +213,45 @@ describe('Mis clientes', () => {
     const request = http.expectOne({ method: 'POST', url: `${url}/000001/contacto` });
     expect(request.request.body).toEqual({ revision: 'r1', celular: { pais: 'PE', numero: '998765432' } });
     request.flush({ ...historico, celular: '+51998765432', celularHistorico: false });
+    http.verify();
+  });
+
+  it.each([2, 3])('edita el celular por nombre en una cuenta con %i firmantes', async (cantidad) => {
+    const { fixture, http, element } = setup();
+    const firmantes = [
+      { item: 1, tipoApo: '01', nombreCompleto: 'Ana García Ruiz', celular: '+51987654321', paisCelular: 'PE', numeroNacional: '987654321' },
+      { item: 2, tipoApo: '01', nombreCompleto: 'Luis Vega Soto', celular: '', paisCelular: null, numeroNacional: '' },
+      { item: 2, tipoApo: '02', nombreCompleto: 'Eva Salas Díaz', celular: '', paisCelular: null, numeroNacional: '' },
+    ].slice(0, cantidad);
+    const cliente = { ...conjunta, puedeEditar: true, firmantes };
+    http.expectOne((r) => r.url === url).flush({ pagina: 1, tamanoPagina: 5, total: 1, clientes: [cliente] });
+    fixture.detectChanges();
+    element.querySelector<HTMLButtonElement>('tbody td:last-child button')!.click();
+    http.expectOne(url + '/paises-telefono').flush([{ pais: 'PE', prefijo: '+51' }]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const campos = [...element.querySelectorAll('.firmantes fieldset')];
+    expect(campos.map((campo) => campo.querySelector('legend')?.textContent?.trim())).toEqual(firmantes.map((f) => f.nombreCompleto));
+    expect(element.querySelector<HTMLDetailsElement>('details.celular-principal')?.open).toBe(false);
+    expect(campos[0].querySelector<HTMLInputElement>('input[type="tel"]')?.value).toBe('987654321');
+
+    const loader = TestbedHarnessEnvironment.loader(fixture);
+    const indice = cantidad - 1;
+    const pais = await loader.getHarness(MatSelectHarness.with({ selector: '[name="pais-firmante-' + indice + '"]' }));
+    await pais.clickOptions({ text: 'Perú (+51)' });
+    const input = campos[indice].querySelector<HTMLInputElement>('input[type="tel"]')!;
+    input.value = '987654325';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    element.querySelector<HTMLButtonElement>('.portal-modal-confirm')!.click();
+
+    const request = http.expectOne({ method: 'POST', url: url + '/000002/contacto' });
+    const { item, tipoApo } = firmantes[indice];
+    expect(request.request.body).toEqual({
+      revision: 'r1', celularesFirmantes: [{ item, tipoApo, celular: { pais: 'PE', numero: '987654325' } }],
+    });
+    request.flush({ ...cliente, revision: 'r2' });
     http.verify();
   });
 

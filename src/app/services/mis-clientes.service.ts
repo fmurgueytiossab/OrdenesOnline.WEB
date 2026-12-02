@@ -2,7 +2,21 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { environment } from '../../environments/environment';
 
-export interface ContactoCliente {
+export interface CelularContacto {
+  celular: string;
+  paisCelular: string | null;
+  numeroNacional: string;
+  celularSugerido?: string | null;
+  celularHistorico?: boolean;
+}
+
+export interface FirmanteContacto extends CelularContacto {
+  item: number;
+  tipoApo: string;
+  nombreCompleto: string;
+}
+
+export interface ContactoCliente extends CelularContacto {
   cosabcli: string;
   nombres: string;
   apellidoPaterno: string;
@@ -10,11 +24,7 @@ export interface ContactoCliente {
   esMancomunado: boolean;
   descripcion: string;
   correos: string[];
-  celular: string;
-  paisCelular: string | null;
-  numeroNacional: string;
-  celularSugerido?: string | null;
-  celularHistorico?: boolean;
+  firmantes?: FirmanteContacto[];
   puedeEditar: boolean;
   revision: string;
 }
@@ -31,10 +41,16 @@ export interface PaisTelefono {
   prefijo: string;
 }
 
+export interface CambioCelular {
+  pais: string | null;
+  numero: string;
+}
+
 export interface CambiosContacto {
   revision: string;
   correos?: string[];
-  celular?: { pais: string | null; numero: string };
+  celular?: CambioCelular;
+  celularesFirmantes?: { item: number; tipoApo: string; celular: CambioCelular }[];
 }
 
 @Injectable({ providedIn: 'root' })

@@ -1,8 +1,9 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { Representante } from '../Model/Representante';
 import { LoginResponse } from '../Model/LoginResponse';
+import { ANONYMOUS_REQUEST } from '../Auth/auth.interceptor';
 import { environment } from '../../environments/environment';
 
 @Injectable({
@@ -17,7 +18,8 @@ export class RepresentanteService {
 login(correo: string, password: string): Observable<LoginResponse> {
   return this.http.post<LoginResponse>(
     `${this.apiUrl}/Representante/login`,
-    { correo, password }
+    { correo, password },
+    { context: new HttpContext().set(ANONYMOUS_REQUEST, true) }
   );
 }
 

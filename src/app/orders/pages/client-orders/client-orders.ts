@@ -33,6 +33,7 @@ import { MarketHoursService } from '../../services/market-hours.service';
 interface ClientIdentity {
   name: string;
   phones: string[];
+  firmantes: NonNullable<ClienteSearchResult['firmantes']>;
   bloqueoMotivo: string;
 }
 
@@ -311,6 +312,7 @@ export class ClientOrdersComponent {
     this.client = {
       name: result.nombreCompleto,
       phones,
+      firmantes: result.firmantes ?? [],
       bloqueoMotivo,
     };
     this.clientSearch = result;

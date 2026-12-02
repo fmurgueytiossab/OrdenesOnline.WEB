@@ -451,3 +451,7 @@
 .responsibles-panel input[readonly]{color:#182230;opacity:1;-webkit-text-fill-color:#182230;cursor:default}
 
 .responsibles-panel input[readonly]:disabled{color:#667085;-webkit-text-fill-color:#667085;cursor:not-allowed}
+
+.firmante-celular strong,
+.firmante-celular span { display: block; }
+.firmante-celular span { font-variant-numeric: tabular-nums; }

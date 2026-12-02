@@ -16,6 +16,7 @@ import { Valor } from '../../../Model/Valor';
 import { ValorService } from '../../../services/ValorService';
 import { MarketOption, OrderFormValue } from '../../models/order-form-value';
 import { MarketHoursService } from '../../services/market-hours.service';
+import { SaldoClienteBvlComponent } from './saldo-cliente-bvl';
 
 @Component({
   selector: 'app-order-form',
@@ -35,11 +36,13 @@ import { MarketHoursService } from '../../services/market-hours.service';
     MatRadioModule,
     MatSelectModule,
     MatSnackBarModule,
+    SaldoClienteBvlComponent,
   ],
 })
 export class OrderFormComponent implements OnInit {
   readonly operationTypes = ['Compra', 'Venta'] as const;
   @Input() markets: MarketOption[] = [];
+  @Input() codigoClienteSaldo = '';
   @Input() marketControl: 'radio' | 'select' = 'radio';
   @Input() submitting = false;
   @Input() submissionBlocked = false;
@@ -58,6 +61,7 @@ export class OrderFormComponent implements OnInit {
   modoCantidad: 'cantidad' | 'monto' = 'cantidad';
   cantidad: number | null = null;
   instrumento = '';
+  instrumentoConfirmado = '';
   esAMercado = false;
   tipoOrden = 'Limite';
   precio: number | null = null;
@@ -125,7 +129,7 @@ export class OrderFormComponent implements OnInit {
   }
 
   get porMonto(): boolean { return this.modoCantidad === 'monto'; }
-  get monedaTicker(): string { return this.moneda === '01' ? 'PEN' : this.moneda === '02' ? 'USD' : ''; }
+  get monedaTicker(): 'PEN' | 'USD' | '' { return this.moneda === '01' ? 'PEN' : this.moneda === '02' ? 'USD' : ''; }
 
   get montoManual(): number | null {
     return /\d/.test(this.textoMontoManual) ? Number(this.textoMontoManual.replaceAll(',', '')) : null;
@@ -248,6 +252,7 @@ export class OrderFormComponent implements OnInit {
     this.modoCantidad = 'cantidad';
     this.cantidad = null;
     this.instrumento = '';
+    this.instrumentoConfirmado = '';
     this.esAMercado = false;
     this.tipoOrden = 'Limite';
     this.precio = null;
@@ -261,6 +266,7 @@ export class OrderFormComponent implements OnInit {
   }
 
   filterValues(text: string): void {
+    this.instrumentoConfirmado = '';
     this.aplicarMoneda('');
     this.instrumentChanged.emit('');
     if (!text) {
@@ -285,6 +291,7 @@ export class OrderFormComponent implements OnInit {
     const candidatos = this.valores.filter(valor => valor.mnemo.trim().toUpperCase() === ticker);
     const monedas = new Set(candidatos.map(valor => valor.comon.trim()));
     this.instrumento = candidatos[0]?.mnemo.trim() ?? '';
+    this.instrumentoConfirmado = this.instrumento;
     this.aplicarMoneda(monedas.size === 1 ? candidatos[0].comon.trim() : '');
     this.instrumentChanged.emit(this.instrumento);
   }

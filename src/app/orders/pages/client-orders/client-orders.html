@@ -92,23 +92,33 @@
           <div class="value">
             @if (!client) {
               Selecciona un cliente
-            } @else if (client.phones.length === 0) {
-              Sin celular registrado
-            } @else if (client.phones.length === 1) {
-              <span class="single-phone">{{ client.phones[0] }}</span>
-            } @else {
-              <app-portal-dropdown class="client-phone-dropdown" [label]="client.phones.length + ' números registrados'"
-                [disabled]="submitting" accessibleLabel="Ver números de celular registrados"
-                describedBy="client-phone-label recipient-help">
+            } @else if (client.firmantes.length > 1 || client.phones.length > 1) {
+              <app-portal-dropdown class="client-phone-dropdown" [label]="client.firmantes.length ? client.firmantes.length + ' firmantes' : client.phones.length + ' números registrados'"
+                [disabled]="submitting"
+                [accessibleLabel]="client.firmantes.length ? 'Ver celulares de los firmantes' : 'Ver números de celular registrados'"
+                [describedBy]="client.phones.length ? 'client-phone-label recipient-help' : 'client-phone-label'">
                 <ul class="portal-dropdown-list" aria-label="Números de celular registrados">
-                  @for (phone of client.phones; track $index) {
-                    <li class="portal-dropdown-number">
-                      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2" /><path d="M10 5h4m-3 14h2" /></svg>
-                      {{ phone }}
-                    </li>
+                  @if (client.firmantes.length) {
+                    @for (firmante of client.firmantes; track $index) {
+                      <li class="firmante-celular">
+                        <strong>{{ firmante.nombreCompleto || 'Firmante ' + ($index + 1) }}</strong>
+                        <span>{{ firmante.celular || 'Sin celular registrado' }}</span>
+                      </li>
+                    }
+                  } @else {
+                    @for (phone of client.phones; track $index) {
+                      <li class="portal-dropdown-number">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2" /><path d="M10 5h4m-3 14h2" /></svg>
+                        {{ phone }}
+                      </li>
+                    }
                   }
                 </ul>
               </app-portal-dropdown>
+            } @else if (client.phones.length === 1) {
+              <span class="single-phone">{{ client.phones[0] }}</span>
+            } @else {
+              Sin celular registrado
             }
           </div>
         </div>
@@ -131,6 +141,7 @@
       <app-order-form
         [attr.aria-disabled]="orderFormDisabled"
         [markets]="markets"
+        [codigoClienteSaldo]="selectedClientCode"
         marketControl="select"
         [initialValue]="initialOrder"
         [submitting]="submitting"

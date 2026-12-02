@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component } from '@angular/core';
 import { RepresentanteService } from '../services/RepresentanteService';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -9,6 +10,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { CommonModule } from '@angular/common';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { normalizePortal, PORTAL_ROUTES, PortalType } from '../shared/portal-routes';
+
+const invalidCredentialsMessage = '⚠️ Correo o contraseña inválidos';
 
 @Component({
   selector: 'app-login',
@@ -69,12 +72,15 @@ login() {
           localStorage.setItem('correo', this.correo);
           this.router.navigateByUrl(PORTAL_ROUTES[this.portal].orders);
         } else {
-          this.showError('⚠️ Correo o contraseña inválidos');
+          this.showError(invalidCredentialsMessage);
         }
         this.unblockAfterDelay();
       },
-      error: () => {
-        this.showError('❌ Error al conectar con el servidor');
+      error: (response: HttpErrorResponse) => {
+        const invalidCredentials = response.status === 400 || response.status === 401;
+        this.showError(invalidCredentials
+          ? invalidCredentialsMessage
+          : '❌ Error al conectar con el servidor');
         this.unblockAfterDelay();
       }
     });

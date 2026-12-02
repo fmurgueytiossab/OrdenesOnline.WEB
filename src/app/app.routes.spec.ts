@@ -1,3 +1,5 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { of } from 'rxjs';
 import { RepresentantesAdminComponent } from './orders/pages/representantes-admin/representantes-admin';
 import { RepresentantesConfiguracionService } from './services/representantes-configuracion.service';
@@ -6,15 +8,15 @@ import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { routes } from './app.routes';
+import { ChangePasswordComponent } from './ChangePassword/ChangePassword';
 import { LoginComponent } from './login/login';
-import { RepresentanteService } from './services/RepresentanteService';
+import { authInterceptor } from './Auth/auth.interceptor';
 
 describe('Portal entry routes', () => {
   beforeEach(() => {
     localStorage.removeItem('token');
     TestBed.configureTestingModule({
-      providers: [provideRouter(routes),
-        {provide: RepresentanteService, useValue: {}},
+      providers: [provideRouter(routes), provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting(),
         {provide: MatSnackBar, useValue: {open: vi.fn()}},
       ],
     });
@@ -34,6 +36,77 @@ describe('Portal entry routes', () => {
       expect(TestBed.inject(Router).url).toBe(url.startsWith('/Clientes') ? '/Clientes' : '/Representantes');
     });
   }
+  it.each([
+    ['/Clientes?source=direct', 401, '⚠️ Correo o contraseña inválidos'],
+    ['/Representantes?source=direct', 401, '⚠️ Correo o contraseña inválidos'],
+    ['/Clientes?source=direct', 400, '⚠️ Correo o contraseña inválidos'],
+    ['/Clientes?source=direct', 503, '❌ Error al conectar con el servidor'],
+  ] as const)('shows the login error for %s with status %d', async (url, status, message) => {
+    const http = TestBed.inject(HttpTestingController);
+    const snackBar = TestBed.inject(MatSnackBar);
+    const harness = await RouterTestingHarness.create();
+    const login = await harness.navigateByUrl(url, LoginComponent);
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigateByUrl');
+    localStorage.setItem('token', 'previous-token');
+    vi.useFakeTimers();
+
+    try {
+      login.correo = 'representante@example.test';
+      login.password = 'incorrecta';
+      login.login();
+      const request = http.expectOne(req => req.url.endsWith('/Representante/login'));
+      expect(request.request.method).toBe('POST');
+      expect(request.request.headers.has('Authorization')).toBe(false);
+      request.flush(null, { status, statusText: 'Login rejected' });
+
+      expect(snackBar.open).toHaveBeenCalledWith(message, '', expect.any(Object));
+      expect(navigate).not.toHaveBeenCalled();
+      expect(localStorage.getItem('token')).toBe('previous-token');
+      vi.advanceTimersByTime(3000);
+      expect(login.isBlocked).toBe(false);
+      http.verify();
+    } finally {
+      localStorage.removeItem('token');
+      vi.useRealTimers();
+    }
+  });
+
+  it('opens the emailed recovery URL and submits the same token to the API', async () => {
+    const token = 'local-recovery-token';
+    const password = 'Example123!';
+    const http = TestBed.inject(HttpTestingController);
+    const harness = await RouterTestingHarness.create();
+    const screen = await harness.navigateByUrl('/change-password?token=' + token, ChangePasswordComponent);
+
+    const validation = http.expectOne(request => request.url.endsWith('/Email/validate'));
+    expect(validation.request.method).toBe('GET');
+    expect(validation.request.params.get('token')).toBe(token);
+    expect(harness.routeNativeElement?.querySelector('form')).toBeNull();
+    validation.flush({ email: 'representante@example.test' });
+    harness.detectChanges();
+
+    expect(harness.routeNativeElement?.querySelector('form')).not.toBeNull();
+    expect(harness.routeNativeElement?.textContent).toContain('representante@example.test');
+
+    vi.useFakeTimers();
+    try {
+      screen.password = password;
+      screen.confirmPassword = password;
+      screen.cambiarPassword();
+
+      const update = http.expectOne(request => request.url.endsWith('/Representante/update-password'));
+      expect(update.request.method).toBe('POST');
+      expect(update.request.body).toEqual({ token, password });
+      update.flush({ isValid: true });
+      expect(screen.cambioExitoso).toBe(true);
+      http.verify();
+    } finally {
+      vi.clearAllTimers();
+      vi.useRealTimers();
+    }
+  });
+
   it('keeps an anonymous client order visit in the client portal', async () => {
     const harness = await RouterTestingHarness.create();
     const login = await harness.navigateByUrl('/Clientes/ordenes', LoginComponent);

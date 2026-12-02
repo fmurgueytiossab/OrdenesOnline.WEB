@@ -5,16 +5,10 @@
     </div>
 
     <section class="representative-panel" aria-labelledby="representative-data-title">
-      <div class="panel-heading">
-        <div>
-          <h3 id="representative-data-title">Datos del representante</h3>
-          <p>La orden se registrará con la siguiente información.</p>
-        </div>
-        <span class="representative-badge">REP</span>
-      </div>
+      <h3 id="representative-data-title">Datos del representante</h3>
 
       <div class="identity-grid">
-        <div class="readonly-field">
+        <div class="readonly-field operator-field">
           <label>Nombre del operador</label>
           <div class="value">{{ nombreOperador }}</div>
         </div>
@@ -34,23 +28,9 @@
               [(ngModel)]="codigoClienteSeleccionado"
               [disabled]="enviando"
               aria-label="Código de cliente"
-              panelClass="order-select-panel">
-              <mat-select-trigger>
-                <span class="inline-select-value">
-                  <strong>{{ codigoClienteSeleccionado }}</strong>
-                  <span class="inline-arrow" aria-hidden="true">⌄</span>
-                </span>
-              </mat-select-trigger>
+              panelClass="order-select-panel representative-client-options">
               @for (code of codigosCliente; track code) {
-                <mat-option [value]="code">
-                  <span class="order-option-row">
-                    <span class="order-option-symbol">CL</span>
-                    <span class="order-option-copy">
-                      <strong>{{ code }}</strong>
-                      <small>Código de cliente</small>
-                    </span>
-                  </span>
-                </mat-option>
+                <mat-option [value]="code">{{ code }}</mat-option>
               }
             </mat-select>
           }

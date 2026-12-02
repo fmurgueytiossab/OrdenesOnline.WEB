@@ -149,6 +149,11 @@
         </div>
       </div>
 
+      @if (codigoClienteSaldo && (mercado === '01' || mercado === 'BVL')) {
+        <app-saldo-cliente-bvl [cosabcli]="codigoClienteSaldo"
+          [instrumentoVenta]="tipo === 'Venta' ? instrumentoConfirmado : ''" />
+      }
+
       <div class="detail-group execution-group">
         <div class="detail-group-heading">
           <h4>Condiciones de ejecución</h4>

@@ -1,4 +1,7 @@
 import { MatSelect } from '@angular/material/select';
+import { MatSelectHarness } from '@angular/material/select/testing';
+import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
+import { MarketHoursService } from '../../services/market-hours.service';
 import { By } from '@angular/platform-browser';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { OrderFormComponent } from '../../components/order-form/order-form';
@@ -86,6 +89,91 @@ describe('ClientOrdersComponent client blocking', () => {
     component.operationResponsibleId = 3; child.validateInstrument(); expect(configuration.responsables).toHaveBeenCalledTimes(1); expect(component.operationResponsibleId).toBe(3);
     component.submitOrder(order); expect(proposals.registrar).toHaveBeenCalledWith(expect.objectContaining({modalidadReferencia:'Inmediata',titularRepresentanteId:9,responsableOperacionRepresentanteId:3}));
     child.filterValues('OTRO'); expect(component.responsibleOptions).toBeNull(); expect(component.operationResponsibleId).toBe(0);
+  });
+
+  it('shows both balances and queries the selected holding only for BVL sales', async () => {
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    fixture.debugElement.injector.get(MarketHoursService).refresh();
+    http.expectOne(request => request.url.endsWith('/MarketHours')).flush({
+      serverNow: '2026-12-02T10:00:00-05:00', today: '2026-12-02',
+      opensAt: '2026-12-02T06:00:00-05:00', closesAt: '2026-12-02T16:00:00-05:00',
+      isOpen: true, nextOpenAt: '2026-12-03T06:00:00-05:00', validForDate: '2026-12-02',
+      nextTransitionAt: '2026-12-02T16:00:00-05:00', applyToAllMarkets: true,
+    });
+    http.expectOne(request => request.url.endsWith('/Valor')).flush([
+      { cosabval: 'Y0011', mnemo: 'VOLCABC1', comon: '01', estado: '0' },
+      { cosabval: 'Y0022', mnemo: 'BONO LOCAL', comon: '02', estado: '0' },
+    ]);
+    const child = fixture.debugElement.query(By.directive(OrderFormComponent)).componentInstance as OrderFormComponent;
+    const balance = () => fixture.nativeElement.querySelector('.saldo-bvl') as HTMLElement | null;
+    const holding = () => fixture.nativeElement.querySelector('.tenencia-bvl') as HTMLElement | null;
+    const requestBalance = (codigo: string) => http.expectOne(
+      request => request.url.endsWith('/Cliente/' + codigo + '/saldos-bvl'),
+    );
+    const requestHolding = (codigo: string, ticker: string) => http.expectOne(
+      request => request.url.endsWith('/Cliente/' + codigo + '/tenencia-bvl') && request.params.get('instrumento') === ticker,
+    );
+
+    expect(balance()).toBeNull();
+    http.expectNone(request => request.url.endsWith('/saldos-bvl'));
+    component.selectClient(client({ cosabcli: '028327' }));
+    fixture.detectChanges();
+    const saldoPrimero = requestBalance('028327');
+    expect(balance()?.textContent).toContain('Consultando saldos');
+
+    component.selectClient(client({ cosabcli: '000002' }));
+    fixture.detectChanges();
+    expect(saldoPrimero.cancelled).toBe(true);
+    requestBalance('000002').flush({ soles: 0, dolares: -75.5, fechaCorte: '2026-12-02' });
+    fixture.detectChanges();
+    expect(balance()?.textContent).toContain('0.00 PEN');
+    expect(balance()?.textContent).toContain('-75.50 USD');
+    expect(holding()).toBeNull();
+
+    child.selectInstrument('VOLCABC1');
+    fixture.detectChanges();
+    http.expectNone(request => request.url.endsWith('/tenencia-bvl'));
+
+    const loader = TestbedHarnessEnvironment.loader(fixture);
+    const mercado = await loader.getHarness(MatSelectHarness.with({ selector: '.channel-control mat-select' }));
+    const operacion = await loader.getHarness(MatSelectHarness.with({ selector: '.operation-select-field mat-select' }));
+    await operacion.clickOptions({ text: /Venta/ });
+    const acciones = requestHolding('000002', 'VOLCABC1');
+    child.selectInstrument('BONO LOCAL');
+    fixture.detectChanges();
+    expect(acciones.cancelled).toBe(true);
+
+    requestHolding('000002', 'BONO LOCAL').flush({}, { status: 503, statusText: 'Service unavailable' });
+    fixture.detectChanges();
+    expect(holding()?.textContent).toContain('No se pudo consultar la tenencia');
+    expect(balance()?.textContent).toContain('-75.50 USD');
+
+    holding()?.querySelector('button')?.click();
+    requestHolding('000002', 'BONO LOCAL').flush({
+      instrumento: 'BONO LOCAL', esBono: true, cantidad: 1250.125, fechaCorte: '2026-12-02',
+    });
+    fixture.detectChanges();
+    expect(holding()?.textContent).toContain('1,250.125');
+    expect(holding()?.textContent).toContain('unidades de tenencia de bonos');
+
+    child.selectInstrument('VOLCABC1');
+    fixture.detectChanges();
+    requestHolding('000002', 'VOLCABC1').flush({
+      instrumento: 'VOLCABC1', esBono: false, cantidad: 48, fechaCorte: '2026-12-02',
+    });
+    fixture.detectChanges();
+    expect(holding()?.textContent).toMatch(/48\s+acciones/);
+
+    await operacion.clickOptions({ text: /Compra/ });
+    expect(holding()).toBeNull();
+    expect(balance()?.textContent).toContain('0.00 PEN');
+    http.expectNone(request => request.url.endsWith('/saldos-bvl'));
+    http.expectNone(request => request.url.endsWith('/tenencia-bvl'));
+
+    await mercado.clickOptions({ text: /Canaccord/ });
+    expect(balance()).toBeNull();
+    http.expectNone(request => request.url.endsWith('/saldos-bvl') || request.url.endsWith('/tenencia-bvl'));
   });
 
   it('renders unique holder/order/execution defaults as readable readonly inputs without dropdown arrows', () => {
@@ -271,6 +359,28 @@ describe('ClientOrdersComponent client blocking', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.client-phone-dropdown button')).toBeNull();
     expect(fixture.nativeElement.querySelector('.phone-field').textContent).toContain('Sin celular registrado');
+  });
+
+  it.each([2, 3])('shows the name and phone of each of %i signers in the dropdown', (cantidad) => {
+    const firmantes = [
+      { nombreCompleto: 'Ana García Ruiz', celular: '+51999888777' },
+      { nombreCompleto: 'Luis Vega Soto', celular: '+51988777666' },
+      { nombreCompleto: 'Eva Salas Díaz', celular: '' },
+    ].slice(0, cantidad);
+    component.selectClient(client({ firmantes, nucel: firmantes.map((f) => f.celular).filter(Boolean) }));
+    fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+
+    const trigger = fixture.nativeElement.querySelector('.client-phone-dropdown button') as HTMLButtonElement;
+    expect(trigger.textContent).toContain(cantidad + ' firmantes');
+    trigger.click();
+    fixture.detectChanges();
+    const panel = document.getElementById(trigger.getAttribute('aria-controls')!)!;
+    const filas = [...panel.querySelectorAll('li.firmante-celular')];
+    expect(filas.map((fila) => fila.querySelector('strong')?.textContent)).toEqual(firmantes.map((f) => f.nombreCompleto));
+    expect(filas.map((fila) => fila.querySelector('span')?.textContent))
+      .toEqual(firmantes.map((f) => f.celular || 'Sin celular registrado'));
+    expect(panel.querySelector('input, select, button')).toBeNull();
   });
 
   it('submits a WhatsApp proposal for a client without an email', () => {

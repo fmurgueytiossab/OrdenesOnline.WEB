@@ -121,44 +121,66 @@
             }
           </div>
         </div>
-        <div class="telefono">
-          <mat-form-field appearance="outline" subscriptSizing="dynamic">
-            <mat-label>País o territorio</mat-label>
-            <mat-select name="pais" [(ngModel)]="edit.pais" panelClass="tracking-select-panel"
-              [disabled]="guardando() || cargandoPaises() || !paises().length">
-              @for (pais of paises(); track pais.pais) { <mat-option [value]="pais.pais">{{ pais.nombre }} ({{ pais.prefijo }})</mat-option> }
-            </mat-select>
-          </mat-form-field>
-          <mat-form-field appearance="outline" subscriptSizing="dynamic">
-            <mat-label>Número de celular</mat-label>
-            <input matInput name="numero" type="tel" [(ngModel)]="edit.numero" maxlength="40" [readonly]="guardando()">
-          </mat-form-field>
-        </div>
         @if (errorPaises()) {
           <p class="error" role="alert">No se pudo cargar el catálogo de prefijos.</p>
           <button mat-stroked-button type="button" (click)="cargarPaises()">Reintentar catálogo</button>
         }
-        @if (ofreceNormalizar(edit)) {
-          <div class="normalizar">
-            <div class="resumen-sugerencia">
-              <dl class="numeros-sugeridos">
-                <div><dt>Registrado</dt><dd>{{ edit.cliente.celular }}</dd></div>
-                <div><dt>Sugerido</dt><dd>{{ celularVisible(edit.cliente) }}</dd></div>
-              </dl>
-              @if (edit.cliente.celularHistorico) {
-                <p class="hint">Formato antiguo de Lima. Confirme el número sugerido.</p>
-              }
-            </div>
-            <button mat-stroked-button type="button" (click)="aplicarFormatoSugerido(edit)"
-              [disabled]="guardando() || edit.aplicarFormato">
-              @if (edit.aplicarFormato) { Sugerencia aplicada }
-              @else if (edit.cliente.celularHistorico) { Confirmar número sugerido }
-              @else { Aplicar formato internacional }
-            </button>
-          </div>
-        } @else if (edit.cliente.celular && !edit.cliente.paisCelular) {
-          <p class="hint">Seleccione el país o territorio y revise el número registrado.</p>
+        @if (edit.cliente.esMancomunado) {
+          <section class="firmantes" aria-labelledby="celulares-firmantes">
+            <h3 id="celulares-firmantes">Celulares de los firmantes</h3>
+            @for (contacto of edit.firmantes; track contacto.firmante.item + ':' + contacto.firmante.tipoApo) {
+              <fieldset>
+                <legend>{{ contacto.firmante.nombreCompleto || 'Firmante ' + ($index + 1) }}</legend>
+                <ng-container *ngTemplateOutlet="editorCelular; context: { $implicit: contacto, sufijo: '-firmante-' + $index }" />
+              </fieldset>
+            } @empty {
+              <p class="dato-ausente">Esta cuenta no tiene firmantes registrados.</p>
+            }
+          </section>
+          <details class="celular-principal">
+            <summary>Celular principal de la cuenta</summary>
+            <ng-container *ngTemplateOutlet="editorCelular; context: { $implicit: edit, sufijo: '' }" />
+          </details>
+        } @else {
+          <ng-container *ngTemplateOutlet="editorCelular; context: { $implicit: edit, sufijo: '' }" />
         }
+
+        <ng-template #editorCelular let-contacto let-sufijo="sufijo">
+          <div class="telefono">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>País o territorio</mat-label>
+              <mat-select [name]="'pais' + sufijo" [attr.name]="'pais' + sufijo" [(ngModel)]="contacto.pais" panelClass="tracking-select-panel"
+                [disabled]="guardando() || cargandoPaises() || !paises().length">
+                @for (pais of paises(); track pais.pais) { <mat-option [value]="pais.pais">{{ pais.nombre }} ({{ pais.prefijo }})</mat-option> }
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Número de celular</mat-label>
+              <input matInput [name]="'numero' + sufijo" [attr.name]="'numero' + sufijo" type="tel" [(ngModel)]="contacto.numero" maxlength="40" [readonly]="guardando()">
+            </mat-form-field>
+          </div>
+          @if (ofreceNormalizar(contacto)) {
+            <div class="normalizar">
+              <div class="resumen-sugerencia">
+                <dl class="numeros-sugeridos">
+                  <div><dt>Registrado</dt><dd>{{ contacto.original.celular }}</dd></div>
+                  <div><dt>Sugerido</dt><dd>{{ celularVisible(contacto.original) }}</dd></div>
+                </dl>
+                @if (contacto.original.celularHistorico) {
+                  <p class="hint">Formato antiguo de Lima. Confirme el número sugerido.</p>
+                }
+              </div>
+              <button mat-stroked-button type="button" (click)="aplicarFormatoSugerido(contacto)"
+                [disabled]="guardando() || contacto.aplicarFormato">
+                @if (contacto.aplicarFormato) { Sugerencia aplicada }
+                @else if (contacto.original.celularHistorico) { Confirmar número sugerido }
+                @else { Aplicar formato internacional }
+              </button>
+            </div>
+          } @else if (contacto.original.celular && !contacto.original.paisCelular) {
+            <p class="hint">Seleccione el país o territorio y revise el número registrado.</p>
+          }
+        </ng-template>
       </form>
     </app-portal-modal>
   }
